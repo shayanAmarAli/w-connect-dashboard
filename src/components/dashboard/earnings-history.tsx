@@ -1,0 +1,196 @@
+"use client";
+
+import { useState } from "react";
+import {
+  AccountBalanceWalletIcon,
+  ArrowUpwardIcon,
+  BarChartIcon,
+  CalendarMonthIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExpandMoreIcon,
+  ListAltIcon,
+  PaymentsIcon,
+  ScheduleIcon,
+  SendMoneyIcon,
+  SyncIcon,
+  VisibilityIcon,
+} from "../icons";
+import { MoneyStatusChip } from "./payouts";
+import { AVAILABLE_BALANCE, type EntryType, LEDGER, TOTAL_EARNINGS, WITHDRAWN, pkr, signedPkr } from "./payouts-data";
+import { Card, Chip, StatCard } from "./ui";
+
+// Earnings History (screen 51): the full ledger (design-variants B7). Figures come from payouts-data so they match
+// Earnings, Payouts and Reports; 51's own "Withdrawn 72,500 / Pending Balance 52,500" disagreed with the other screens.
+
+export function HistoryStats() {
+  const note = (t: string) => <p className="mt-0.5 text-sm text-muted">{t}</p>;
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+      <StatCard icon={<AccountBalanceWalletIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Total Earnings" value={pkr(TOTAL_EARNINGS)} trend="+8%">{note("This Month")}</StatCard>
+      <StatCard icon={<SendMoneyIcon size={30} />} tile="bg-[#e1edff] text-[#2563c9]" label="Withdrawn Amount" value={pkr(WITHDRAWN)}>{note("This Month")}</StatCard>
+      <StatCard icon={<ScheduleIcon size={30} />} tile="bg-[#fff4d9] text-[#c98a00]" label="Available Balance" value={pkr(AVAILABLE_BALANCE)}>{note("Ready for Withdrawal")}</StatCard>
+      <StatCard icon={<ListAltIcon size={30} />} tile="bg-[#efe8ff] text-[#6d3fd1]" label="Total Transactions" value={LEDGER.length}>{note("This Month")}</StatCard>
+    </div>
+  );
+}
+
+const TABS: { key: EntryType | "All"; label: string; icon: React.ReactNode }[] = [
+  { key: "All", label: "All Transactions", icon: <ListAltIcon size={20} /> },
+  { key: "Earning", label: "Earnings", icon: <PaymentsIcon size={20} /> },
+  { key: "Withdrawal", label: "Withdrawals", icon: <SendMoneyIcon size={20} /> },
+  { key: "Adjustment", label: "Adjustments", icon: <SyncIcon size={20} /> },
+];
+
+function TypeChip({ type }: { type: EntryType }) {
+  switch (type) {
+    case "Earning":
+      return <Chip tone="green" icon={<ArrowUpwardIcon size={16} className="rotate-180" />}>Earning</Chip>;
+    case "Withdrawal":
+      return <Chip tone="red" icon={<ArrowUpwardIcon size={16} />}>Withdrawal</Chip>;
+    case "Adjustment":
+      return <Chip tone="amber" icon={<SyncIcon size={16} />}>Adjustment</Chip>;
+  }
+}
+
+const PAGE_SIZE = 5;
+const th = "px-3 py-3 text-left font-semibold whitespace-nowrap text-navy";
+const td = "px-3 py-3 align-middle";
+
+// shortcut: the date range is fixed to the sample month and View has no detail screen; wire both with the earnings API.
+export function LedgerTable() {
+  const [tab, setTab] = useState<EntryType | "All">("All");
+  const [page, setPage] = useState(1);
+  const rows = LEDGER.filter((e) => tab === "All" || e.type === tab);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageBtn = "flex size-9 items-center justify-center rounded-full border border-line font-semibold text-navy hover:border-brand disabled:opacity-40 disabled:hover:border-line";
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
+        <div role="group" aria-label="Filter transactions" className="flex flex-wrap gap-2">
+          {TABS.map((t) => {
+            const active = t.key === tab;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTab(t.key);
+                  setPage(1);
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand text-white [&_svg]:text-white" : "border-line bg-white text-ink hover:border-brand [&_svg]:text-brand"}`}
+              >
+                {t.icon}
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-ink">
+          <CalendarMonthIcon size={18} className="text-brand" /> Dec 01 – Dec 31, 2025 <ExpandMoreIcon size={18} />
+        </button>
+      </div>
+      <div className="overflow-x-auto px-2">
+        <table className="w-full min-w-[760px] text-[14px]">
+          <thead className="border-b border-line bg-[#f4faf6]">
+            <tr>
+              {["Date", "Description", "Type", "Amount", "Status", "Details"].map((h) => <th key={h} className={th}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((e) => (
+              <tr key={e.id} className="border-b border-line/70 last:border-0">
+                <td className={`${td} whitespace-nowrap`}>{e.date} • {e.time}</td>
+                <td className={td}>{e.description}</td>
+                <td className={td}><TypeChip type={e.type} /></td>
+                <td className={`${td} font-semibold whitespace-nowrap ${e.amount < 0 ? "text-[#c62828]" : "text-[#137a46]"}`}>{signedPkr(e.amount)}</td>
+                <td className={td}><MoneyStatusChip status={e.status} /></td>
+                <td className={td}>
+                  <button type="button" aria-label={`View ${e.description}, ${e.date}`} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-medium text-navy hover:border-brand">
+                    <VisibilityIcon size={16} className="text-navy" /> View
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-3 py-10 text-center text-muted">No transactions in this period.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <nav aria-label="Transactions pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
+        <div className="flex items-center gap-2">
+          <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)} className={pageBtn}><ChevronLeftIcon size={20} /></button>
+          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`Page ${n}`}
+              aria-current={n === page ? "page" : undefined}
+              onClick={() => setPage(n)}
+              className={n === page ? "flex size-9 items-center justify-center rounded-full bg-brand font-semibold text-white" : pageBtn}
+            >
+              {n}
+            </button>
+          ))}
+          <button type="button" aria-label="Next page" disabled={page === pages} onClick={() => setPage(page + 1)} className={pageBtn}><ChevronRightIcon size={20} /></button>
+        </div>
+        <p className="text-sm text-ink">
+          {rows.length ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + shown.length} of ${rows.length} transactions` : "No transactions"}
+        </p>
+      </nav>
+    </section>
+  );
+}
+
+// Compact version of Earnings' overview chart, same December points (earnings.tsx), for the right rail.
+const POINTS: [day: number, thousands: number][] = [[1, 16], [4, 30], [7, 44], [11, 47], [14, 45], [17, 59], [20, 78], [25, 80], [31, 88]];
+
+export function EarningsMiniChart() {
+  const W = 380, H = 210, L = 44, R = 366, T = 14, B = 180;
+  const x = (day: number) => L + ((day - 1) / 30) * (R - L);
+  const y = (k: number) => B - (k / 100) * (B - T);
+  const pts = POINTS.map(([d, k]) => [x(d), y(k)] as const);
+  const line = pts.map(([px, py], i) => `${i ? "L" : "M"}${px},${py}`).join(" ");
+  const [tx, ty] = pts[6];
+
+  return (
+    <Card icon={<BarChartIcon size={26} />} title="Earnings Overview">
+      <div className="px-3 pb-3">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Earnings this month, rising from PKR 16,000 on Dec 1 to PKR 88,000 on Dec 31" className="h-auto w-full">
+          <defs>
+            <linearGradient id="history-area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#1a8a57" stopOpacity="0.24" />
+              <stop offset="1" stopColor="#1a8a57" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+          {[0, 25, 50, 75, 100].map((k) => (
+            <g key={k}>
+              <line x1={L} x2={R} y1={y(k)} y2={y(k)} stroke="#e8efeb" />
+              <text x={L - 8} y={y(k) + 4} textAnchor="end" fontSize="12" fill="#3c424c">{k}k</text>
+            </g>
+          ))}
+          {[1, 7, 14, 21, 31].map((d) => (
+            <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="12" fill="#3c424c">Dec {d}</text>
+          ))}
+          <path d={`${line} L${pts[pts.length - 1][0]},${B} L${pts[0][0]},${B} Z`} fill="url(#history-area)" />
+          <path d={line} fill="none" stroke="#137a46" strokeWidth="2.5" strokeLinejoin="round" />
+          <line x1={tx} x2={tx} y1={ty} y2={B} stroke="#137a46" strokeDasharray="4 4" />
+          {pts.map(([px, py], i) => (
+            <circle key={i} cx={px} cy={py} r={i === 6 ? 5.5 : 4} fill={i === 6 ? "#137a46" : "#fff"} stroke="#137a46" strokeWidth="2.5" />
+          ))}
+          <g transform={`translate(${tx - 116},${ty - 21})`}>
+            <rect width="104" height="42" rx="8" fill="#fff" stroke="#dfe7e2" />
+            <text x="52" y="18" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1a1d24">PKR 78,000</text>
+            <text x="52" y="34" textAnchor="middle" fontSize="11.5" fill="#3c424c">Dec 20</text>
+          </g>
+        </svg>
+      </div>
+    </Card>
+  );
+}

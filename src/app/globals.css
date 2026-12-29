@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Colours sampled from the homepage mockup (no design file exists); fonts match the Wakeel Connect site. */
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-manrope);
+  --color-brand: #036343;
+  --color-brand-deep: #0b543c;
+  --color-navy: #142b3c;
+  --color-ink: #1a1d24;
+  --color-body: #3c424c;
+  --color-muted: #7d838d;
+  --color-mint: #eaf3ee;
+  --color-mint-strong: #dbeee3;
+  --color-band: #f3f9f5;
+  --color-line: #e3ebe6;
+  --color-gold: #e2bd2a;
+  --color-cta: #02533c;
+  --color-cta-light: #045c42;
+  --color-footer: #014533;
+  --shadow-card: 0 4px 18px 0 rgb(20 43 60 / 0.07);
+  --shadow-soft: 0 2px 10px 0 rgb(20 43 60 / 0.06);
+}
+
+body {
+  background: #fff;
+  color: var(--color-ink);
+}
