@@ -32,14 +32,15 @@ export function MethodIcon({ method, size = 24, className = "" }: { method: Payo
   return method.kind === "bank" ? <AccountBalanceIcon size={size} className={className} /> : <AccountBalanceWalletIcon size={size} className={className} />;
 }
 
-// shortcut: Add New Method and the row menus (edit, remove, set primary) have no backend; wire them to the payouts API.
+// shortcut: Add New Method and the row menus (edit, remove, set primary) have no backend (data-pending shows a notice);
+// wire them to the payouts API.
 export function PayoutMethodsCard() {
   return (
     <Card
       icon={<CreditCardIcon size={26} />}
       title="Your Payout Methods"
       action={
-        <button type="button" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-white px-4 py-1.5 font-heading text-sm font-bold text-navy hover:border-brand">
+        <button type="button" data-pending="Adding payout methods" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line bg-white px-4 py-1.5 font-heading text-sm font-bold text-navy hover:border-brand">
           <AddIcon size={18} className="text-brand" /> Add New Method
         </button>
       }
@@ -60,7 +61,7 @@ export function PayoutMethodsCard() {
             </div>
             <span className="flex items-center gap-1">
               {m.verified ? <Chip tone="green" icon={<CheckCircleIcon size={16} />}>Verified</Chip> : <Chip tone="blue" icon={<HourglassTopIcon size={16} />}>Pending Verification</Chip>}
-              <button type="button" aria-label={`More actions for ${m.name}`} className="rounded-full p-1.5 text-navy hover:bg-mint-strong">
+              <button type="button" data-pending="More actions" aria-label={`More actions for ${m.name}`} className="rounded-full p-1.5 text-navy hover:bg-mint-strong">
                 <MoreVertIcon size={22} />
               </button>
             </span>

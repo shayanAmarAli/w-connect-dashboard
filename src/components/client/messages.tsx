@@ -100,9 +100,9 @@ function Thread({ c }: { c: Conversation }) {
           <p className="text-sm text-body">Advocate – {advocate?.city}</p>
         </div>
         <div className="flex gap-2">
-          {/* shortcut: calls need the video provider; wire Call and Video when it is chosen. */}
-          <button type="button" aria-label={`Call ${name}`} className={round}><CallIcon size={22} /></button>
-          <button type="button" aria-label={`Video call ${name}`} className={round}><VideocamIcon size={22} /></button>
+          {/* shortcut: calls need the video provider (data-pending); wire Call and Video when it is chosen. */}
+          <button type="button" aria-label={`Call ${name}`} data-pending="Calls" className={round}><CallIcon size={22} /></button>
+          <button type="button" aria-label={`Video call ${name}`} data-pending="Video calls" className={round}><VideocamIcon size={22} /></button>
         </div>
       </header>
 
@@ -121,8 +121,8 @@ function Thread({ c }: { c: Conversation }) {
                       <span className="block truncate font-semibold text-navy">{m.file.name}</span>
                       <span className="block text-body">{m.file.sizeKb} KB</span>
                     </span>
-                    {/* shortcut: files aren't stored yet; wire Download to the file storage URL. */}
-                    <button type="button" aria-label={`Download ${m.file.name}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-navy hover:bg-mint">
+                    {/* shortcut: files aren't stored yet (data-pending); wire Download to the file storage URL. */}
+                    <button type="button" aria-label={`Download ${m.file.name}`} data-pending="Downloads" className="flex size-9 shrink-0 items-center justify-center rounded-full text-navy hover:bg-mint">
                       <DownloadIcon size={20} />
                     </button>
                   </p>
@@ -137,20 +137,20 @@ function Thread({ c }: { c: Conversation }) {
         })}
       </ol>
 
-      {/* shortcut: attachments, emoji and sending need the messages API; wire the composer to it. */}
+      {/* shortcut: attachments, emoji and sending need the messages API (data-pending); wire the composer to it. */}
       <div className="border-t border-line px-4 py-4 sm:px-5">
         <div className="flex gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1 rounded-xl border border-line px-2 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
-            <button type="button" aria-label="Attach file" className="flex size-9 shrink-0 items-center justify-center rounded-full text-brand hover:bg-mint">
+            <button type="button" aria-label="Attach file" data-pending="Attachments" className="flex size-9 shrink-0 items-center justify-center rounded-full text-brand hover:bg-mint">
               <AttachFileIcon size={22} />
             </button>
             <label htmlFor="client-message-input" className="sr-only">Message {name}</label>
             <input id="client-message-input" type="text" placeholder="Type your message..." className="min-w-0 flex-1 bg-transparent py-3 text-[15px] text-ink outline-none placeholder:text-muted" />
-            <button type="button" aria-label="Insert emoji" className="flex size-9 shrink-0 items-center justify-center rounded-full text-navy hover:bg-mint">
+            <button type="button" aria-label="Insert emoji" data-pending="Emoji" className="flex size-9 shrink-0 items-center justify-center rounded-full text-navy hover:bg-mint">
               <MoodIcon size={22} />
             </button>
           </div>
-          <button type="button" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand px-4 font-heading text-[15px] font-bold text-white hover:bg-brand-deep sm:px-5">
+          <button type="button" data-pending="Sending messages" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand px-4 font-heading text-[15px] font-bold text-white hover:bg-brand-deep sm:px-5">
             <span className="sr-only sm:not-sr-only">Send</span>
             <SendIcon size={22} className="-rotate-[25deg]" />
           </button>

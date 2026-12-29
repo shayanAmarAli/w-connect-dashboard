@@ -46,7 +46,8 @@ const formatSize = (kb: number) => (kb >= 1024 ? `${Number((kb / 1024).toFixed(1
 const datePart = (at: string) => at.split(" · ")[0];
 const timePart = (at: string) => at.split(" · ")[1] ?? "";
 
-// shortcut: upload needs file storage (picker, drag and drop, size and type checks); wire it to the documents API.
+// shortcut: upload needs file storage (picker, drag and drop, size and type checks), so Choose File carries data-pending;
+// wire it to the documents API.
 export function UploadDocument() {
   return (
     <section className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border-2 border-dashed border-brand/50 bg-[#f7fbf8] px-5 py-4">
@@ -56,7 +57,7 @@ export function UploadDocument() {
         <p className="mt-0.5 text-[13px] text-ink">Supported formats: PDF, DOC, DOCX, JPG, PNG <span aria-hidden className="mx-1 text-muted">|</span> Max size: 10 MB</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
+        <button type="button" data-pending="Uploads" className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
           <AttachFileIcon size={20} className="-rotate-45" /> Choose File
         </button>
         <span className="text-sm font-semibold text-navy">or Drag &amp; Drop</span>
@@ -124,9 +125,9 @@ export function DocumentsTable() {
                 <td className={`${td} whitespace-nowrap text-ink`}>{formatSize(d.sizeKb)}</td>
                 <td className={td}>
                   <span className="flex items-center gap-1">
-                    {/* shortcut: download and the row menu need file storage; wire them to the documents API. */}
-                    <button type="button" aria-label={`Download ${d.name}`} className={`${iconBtn} bg-mint`}><DownloadIcon size={20} /></button>
-                    <button type="button" aria-label={`More actions for ${d.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={22} /></button>
+                    {/* shortcut: download and the row menu need file storage (data-pending); wire them to the documents API. */}
+                    <button type="button" aria-label={`Download ${d.name}`} data-pending="Downloads" className={`${iconBtn} bg-mint`}><DownloadIcon size={20} /></button>
+                    <button type="button" aria-label={`More actions for ${d.name}`} data-pending="More actions" className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={22} /></button>
                   </span>
                 </td>
               </tr>
@@ -197,7 +198,8 @@ export function DocumentInformation({ d }: { d: ClientDocument }) {
   );
 }
 
-// shortcut: download, email and delete need file storage (delete also a confirm step); wire them to the documents API.
+// shortcut: download, email and delete need file storage (delete also a confirm step), so they carry data-pending; wire
+// them to the documents API.
 export function DocumentActions({ d }: { d: ClientDocument }) {
   const tile = "flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] px-2 py-3 text-center text-[13px] font-semibold";
   const normal = `${tile} border-line text-navy hover:border-brand hover:bg-mint [&_svg]:text-brand`;
@@ -208,9 +210,9 @@ export function DocumentActions({ d }: { d: ClientDocument }) {
       </h2>
       <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <li><a href="#document-preview" className={normal}><VisibilityIcon size={24} /> Preview</a></li>
-        <li><button type="button" aria-label={`Download ${d.name}`} className={normal}><DownloadIcon size={24} /> Download</button></li>
-        <li><button type="button" aria-label={`Email ${d.name}`} className={normal}><MailIcon size={24} /> Email</button></li>
-        <li><button type="button" aria-label={`Delete ${d.name}`} className={`${tile} border-[#e98b8b] text-[#c62828] hover:bg-[#fdeaea]`}><DeleteIcon size={24} /> Delete</button></li>
+        <li><button type="button" aria-label={`Download ${d.name}`} data-pending="Downloads" className={normal}><DownloadIcon size={24} /> Download</button></li>
+        <li><button type="button" aria-label={`Email ${d.name}`} data-pending="Emailing documents" className={normal}><MailIcon size={24} /> Email</button></li>
+        <li><button type="button" aria-label={`Delete ${d.name}`} data-pending="Deleting documents" className={`${tile} border-[#e98b8b] text-[#c62828] hover:bg-[#fdeaea]`}><DeleteIcon size={24} /> Delete</button></li>
       </ul>
     </section>
   );

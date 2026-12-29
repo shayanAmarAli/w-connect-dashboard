@@ -115,7 +115,7 @@ const link = "inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-1 fo
 
 // ——— Availability & Working Hours (41) ———
 
-// shortcut: Save Changes has no backend yet; send the weekly hours and unavailable dates to the availability API.
+// shortcut: Save Changes has no backend yet (data-pending shows a notice); send the weekly hours and unavailable dates to the availability API.
 export function AvailabilityEditor() {
   const [weekly, setWeekly] = useState(true);
   const [days, setDays] = useState<Day[]>(WEEK);
@@ -232,7 +232,7 @@ export function AvailabilityEditor() {
         <p className="flex flex-1 items-center gap-3 rounded-2xl border border-line bg-[#eef7f1] px-5 py-4 text-[15px] text-ink">
           <InfoIcon size={24} className="shrink-0 text-brand" /> Your schedule is visible to clients seeking a consultation with you.
         </p>
-        <button type="button" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-8 py-4 font-heading text-lg font-bold text-white hover:bg-brand-deep">
+        <button type="button" data-pending="Saving availability" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand px-8 py-4 font-heading text-lg font-bold text-white hover:bg-brand-deep">
           <CheckIcon size={24} /> Save Changes
         </button>
       </div>
@@ -261,7 +261,7 @@ function Group({ id, icon, title, optional, children }: { id: string; icon: Reac
 }
 
 // The form and its live preview. `children` goes under the preview in the right rail.
-// shortcut: Save Availability Slot has no backend yet; post the slot to the availability API, then return to /advocate/availability.
+// shortcut: Save Availability Slot has no backend yet (data-pending shows a notice); post the slot to the availability API, then return to /advocate/availability.
 export function SlotForm({ children }: { children?: React.ReactNode }) {
   const [f, setF] = useState(DEFAULT);
   const set = (patch: Partial<typeof DEFAULT>) => setF({ ...f, ...patch });
@@ -336,7 +336,7 @@ export function SlotForm({ children }: { children?: React.ReactNode }) {
           <button type="button" onClick={() => setF(DEFAULT)} className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-brand px-7 py-2.5 font-heading text-[15px] font-bold text-brand hover:bg-mint">
             <RefreshIcon size={20} /> Reset
           </button>
-          <button type="button" disabled={!!customError} className="inline-flex items-center gap-2 rounded-full bg-brand px-7 py-2.5 font-heading text-[15px] font-bold text-white hover:bg-brand-deep disabled:opacity-50">
+          <button type="button" data-pending="Saving availability slots" disabled={!!customError} className="inline-flex items-center gap-2 rounded-full bg-brand px-7 py-2.5 font-heading text-[15px] font-bold text-white hover:bg-brand-deep disabled:opacity-50">
             <CheckIcon size={20} /> Save Availability Slot
           </button>
         </div>

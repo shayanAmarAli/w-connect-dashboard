@@ -308,8 +308,9 @@ export function TicketForm() {
           </dl>
           <div className="flex flex-wrap justify-between gap-3">
             <button type="button" onClick={() => setStep(1)} className={outline}><ArrowBackIcon size={18} /> Back</button>
-            {/* shortcut: tickets are not sent (no support backend); submit here and show the new ticket only after it is created. */}
-            <button type="button" className={primary}><SendIcon size={18} className="-rotate-[25deg]" /> Submit Ticket <ArrowForwardIcon size={18} /></button>
+            {/* shortcut: tickets are not sent (no support backend, data-pending); submit here and show the new ticket only after
+                it is created. */}
+            <button type="button" data-pending="Submitting tickets" className={primary}><SendIcon size={18} className="-rotate-[25deg]" /> Submit Ticket <ArrowForwardIcon size={18} /></button>
           </div>
         </div>
       )}
@@ -359,16 +360,16 @@ export function TicketThread({ ticket: t }: { ticket: Ticket }) {
         })}
       </ol>
 
-      {/* shortcut: replies and attachments need the support API; wire the composer to it. */}
+      {/* shortcut: replies and attachments need the support API (data-pending); wire the composer to it. */}
       <div className="flex gap-2 border-t border-line px-4 py-4 sm:px-5">
         <div className="relative min-w-0 flex-1">
-          <button type="button" aria-label="Attach a file" className="absolute top-1/2 left-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-body hover:text-brand">
+          <button type="button" aria-label="Attach a file" data-pending="Attachments" className="absolute top-1/2 left-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-body hover:text-brand">
             <AttachFileIcon size={20} />
           </button>
           <label htmlFor="ticket-reply" className="sr-only">Reply to ticket #{t.id}</label>
           <input id="ticket-reply" placeholder="Add a reply or upload more information..." className={`${field} pl-12`} />
         </div>
-        <button type="button" className={`${primary} shrink-0 rounded-xl`}>
+        <button type="button" data-pending="Sending replies" className={`${primary} shrink-0 rounded-xl`}>
           <SendIcon size={18} className="-rotate-[25deg]" /> <span className="hidden sm:inline">Send Reply</span><span className="sr-only sm:hidden">Send reply</span>
         </button>
       </div>
@@ -407,10 +408,11 @@ export function TicketQuickActions() {
         <BoltIcon size={22} className="text-brand" /> Quick Actions
       </h2>
       <ul className="mt-3 grid grid-cols-3 gap-2.5">
-        {/* shortcut: upload and cancel need the support API (cancel also needs a confirm step); wire them to it. */}
-        <li><button type="button" className={tile}><UploadIcon size={26} className="text-brand" />Upload Additional File</button></li>
+        {/* shortcut: upload and cancel need the support API (cancel also needs a confirm step), so they carry data-pending;
+            wire them to it. */}
+        <li><button type="button" data-pending="Uploads" className={tile}><UploadIcon size={26} className="text-brand" />Upload Additional File</button></li>
         <li><Link href="/client/documents" className={tile}><DescriptionIcon size={26} className="text-brand" />View Related Document</Link></li>
-        <li><button type="button" className={tile}><BlockIcon size={26} className="text-[#c62828]" />Cancel Ticket</button></li>
+        <li><button type="button" data-pending="Cancelling tickets" className={tile}><BlockIcon size={26} className="text-[#c62828]" />Cancel Ticket</button></li>
       </ul>
     </section>
   );

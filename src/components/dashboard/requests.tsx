@@ -148,21 +148,21 @@ export function RequestCaseDetails({ a }: { a: Appointment }) {
   );
 }
 
-// shortcut: Accept, Decline and Suggest Another Time have no backend; wire them to the appointments API (each with a
-// confirm step, and a slot picker for Suggest Another Time).
+// shortcut: Accept, Decline and Suggest Another Time have no backend (data-pending shows a notice); wire them to the
+// appointments API (each with a confirm step, and a slot picker for Suggest Another Time).
 export function TakeAction() {
   const tile = "flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-4 text-center font-heading text-[15px] leading-tight font-bold";
   return (
     <Card icon={<BoltIcon size={26} />} title="Take Action">
       <div className="flex flex-col gap-3 px-5 pt-2 pb-5">
         <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
-          <button type="button" className={`${tile} bg-brand text-white hover:bg-brand-deep`}>
+          <button type="button" data-pending="Accepting requests" className={`${tile} bg-brand text-white hover:bg-brand-deep`}>
             <CheckIcon size={28} /> Accept Request
           </button>
-          <button type="button" className={`${tile} border-[1.5px] border-[#e98b8b] bg-[#fdf1f1] text-[#c62828] hover:bg-[#fdeaea]`}>
+          <button type="button" data-pending="Declining requests" className={`${tile} border-[1.5px] border-[#e98b8b] bg-[#fdf1f1] text-[#c62828] hover:bg-[#fdeaea]`}>
             <CloseIcon size={28} /> Decline Request
           </button>
-          <button type="button" className={`${tile} border-[1.5px] border-brand text-navy hover:bg-mint`}>
+          <button type="button" data-pending="Suggesting times" className={`${tile} border-[1.5px] border-brand text-navy hover:bg-mint`}>
             <CalendarMonthIcon size={28} className="text-brand" /> Suggest Another Time
           </button>
         </div>

@@ -55,10 +55,11 @@ export function VerificationStatus() {
   );
 }
 
-// shortcut: Edit Details, View All Documents and View History have no page or backend yet; wire them when KYC editing exists.
+// shortcut: Edit Details, View All Documents and View History have no page or backend yet (data-pending shows a notice);
+// wire them when KYC editing exists.
 export function KycDetails() {
   return (
-    <Card icon={<PersonIcon size={26} />} title="Your KYC Details" action={<button type="button" className={linkButton}>Edit Details <ArrowForwardIcon size={18} /></button>}>
+    <Card icon={<PersonIcon size={26} />} title="Your KYC Details" action={<button type="button" data-pending="Editing KYC details" className={linkButton}>Edit Details <ArrowForwardIcon size={18} /></button>}>
       <div className="grid grid-cols-1 gap-5 px-5 pt-2 pb-5 md:grid-cols-[1fr_auto]">
         <div className="flex flex-wrap items-center gap-5">
           <Image src="/images/people/ayesha-khan.webp" alt="" width={150} height={150} sizes="150px" className="size-[150px] shrink-0 rounded-2xl object-cover" />
@@ -93,7 +94,7 @@ export function KycDetails() {
 
 export function VerifiedDocuments() {
   return (
-    <Card icon={<DescriptionIcon size={26} />} title="Verified Documents" action={<button type="button" className={linkButton}>View All Documents <ArrowForwardIcon size={18} /></button>}>
+    <Card icon={<DescriptionIcon size={26} />} title="Verified Documents" action={<button type="button" data-pending="Verified documents" className={linkButton}>View All Documents <ArrowForwardIcon size={18} /></button>}>
       <ul className="grid grid-cols-2 gap-3 px-5 pt-2 pb-5 md:grid-cols-4">
         {VERIFIED_DOCUMENTS.map((d) => (
           <li key={d.label} className="flex flex-col items-center gap-2 rounded-xl border border-line p-4 text-center">
@@ -111,7 +112,7 @@ export function VerificationHistory() {
   const th = "px-3 py-2.5 text-left font-semibold whitespace-nowrap text-ink";
   const td = "px-3 py-3";
   return (
-    <Card icon={<HistoryIcon size={26} />} title="Verification History" action={<button type="button" className={linkButton}>View History <ArrowForwardIcon size={18} /></button>}>
+    <Card icon={<HistoryIcon size={26} />} title="Verification History" action={<button type="button" data-pending="Verification history" className={linkButton}>View History <ArrowForwardIcon size={18} /></button>}>
       <div className="overflow-x-auto px-2 pb-2">
         <table className="w-full min-w-[560px] text-[14px]">
           <thead className="border-b border-line">
@@ -144,7 +145,7 @@ export function VerificationBenefits() {
   );
 }
 
-// shortcut: Update Information has no form or backend yet; link it to the KYC edit flow once it is designed.
+// shortcut: Update Information has no form or backend yet (data-pending shows a notice); link it to the KYC edit flow once it is designed.
 export function UpdateInfo() {
   return (
     <section className="relative overflow-hidden rounded-2xl border border-line bg-linear-to-br from-[#f4faf6] to-[#dff0e6] p-5 shadow-soft">
@@ -154,7 +155,7 @@ export function UpdateInfo() {
           <SyncIcon size={26} className="text-brand" /> Need to Update Your Info?
         </h2>
         <p className="mt-1 text-[15px] text-ink">If your information has changed, please update your details.</p>
-        <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+        <button type="button" data-pending="Updating KYC information" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
           <EditIcon size={18} /> Update Information <ArrowForwardIcon size={18} />
         </button>
       </div>

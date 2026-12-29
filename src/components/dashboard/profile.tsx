@@ -69,7 +69,8 @@ const BIO = "Experienced family lawyer with a passion for justice and client car
 const BIO_MAX = 200;
 const PRACTICE_AREAS = ["Family Law", "Property Law", "Civil Law", "Consumer Rights", "Legal Consultation"];
 
-// shortcut: Change Photo and Save Changes have no backend; wire them to the profile API (Reset only restores the form).
+// shortcut: Change Photo and Save Changes have no backend (data-pending shows a notice); wire them to the profile API.
+// Reset restores the form natively (onReset puts back the controlled bio); the form never submits.
 function PersonalInformation() {
   const [bio, setBio] = useState(BIO);
   const required = <span aria-hidden className="text-[#d93636]"> *</span>;
@@ -79,7 +80,7 @@ function PersonalInformation() {
         <p className="-mt-2 text-sm text-body md:col-span-2">Keep your basic information up to date.</p>
         <div className="flex flex-col items-center gap-3">
           <Avatar name="Ayesha Khan" photo="/images/people/ayesha-khan.webp" size={180} />
-          <button type="button" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
+          <button type="button" data-pending="Photo uploads" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
             <ImageIcon size={18} /> Change Photo
           </button>
         </div>
@@ -113,7 +114,7 @@ function PersonalInformation() {
             <button type="reset" className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-brand px-5 py-2.5 font-heading text-sm font-bold text-brand hover:bg-mint">
               <RefreshIcon size={18} /> Reset
             </button>
-            <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+            <button type="button" data-pending="Saving changes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
               <SaveIcon size={18} /> Save Changes
             </button>
           </div>

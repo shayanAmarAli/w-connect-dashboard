@@ -116,8 +116,8 @@ export function DocumentsBrowser() {
               <SearchIcon size={20} className="mr-2 shrink-0 text-muted" />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents..." className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted" />
             </label>
-            {/* shortcut: no filter options designed yet; add a filter menu (type, case, date) with the documents API. */}
-            <button type="button" aria-label="Filter documents" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mint text-brand hover:bg-mint-strong">
+            {/* shortcut: no filter options designed yet (data-pending shows a notice); add a filter menu (type, case, date) with the documents API. */}
+            <button type="button" data-pending="Filters" aria-label="Filter documents" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mint text-brand hover:bg-mint-strong">
               <FilterListIcon size={22} />
             </button>
           </div>
@@ -163,9 +163,9 @@ export function DocumentsBrowser() {
                             <button type="button" aria-pressed={active} aria-label={`Show details for ${d.name}`} onClick={() => setSelectedId(d.id)} className={`${iconBtn} bg-mint`}>
                               <VisibilityIcon size={20} />
                             </button>
-                            {/* shortcut: download and the row menu need file storage; wire them to the documents API. */}
-                            <button type="button" aria-label={`Download ${d.name}`} className={`${iconBtn} bg-mint`}><DownloadIcon size={20} /></button>
-                            <button type="button" aria-label={`More actions for ${d.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={22} /></button>
+                            {/* shortcut: download and the row menu need file storage (data-pending shows a notice); wire them to the documents API. */}
+                            <button type="button" data-pending="Downloads" aria-label={`Download ${d.name}`} className={`${iconBtn} bg-mint`}><DownloadIcon size={20} /></button>
+                            <button type="button" data-pending="More actions" aria-label={`More actions for ${d.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={22} /></button>
                           </span>
                         </td>
                       </tr>
@@ -222,8 +222,8 @@ function SelectedDocument({ d }: { d: CaseDocument }) {
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          {/* shortcut: download needs file storage; wire it to the documents API. */}
-          <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          {/* shortcut: download needs file storage (data-pending shows a notice); wire it to the documents API. */}
+          <button type="button" data-pending="Downloads" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <DownloadIcon size={20} /> Download File
           </button>
           <Link href={`/advocate/documents/${d.id}`} className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-sm font-bold text-navy hover:bg-mint">
@@ -236,7 +236,7 @@ function SelectedDocument({ d }: { d: CaseDocument }) {
 }
 
 // Tiles in QuickActions' style; two of them are buttons, so the shared link-only component doesn't fit.
-// shortcut: Upload Document and Manage Files need file storage; wire them to the documents API.
+// shortcut: Upload Document and Manage Files need file storage (data-pending shows a notice); wire them to the documents API.
 function DocumentQuickActions({ shareHref, onTemplates }: { shareHref?: string; onTemplates: () => void }) {
   const tile = "flex h-full w-full flex-col items-center gap-1.5 rounded-xl border border-line bg-[#f7faf8] px-2 py-3 text-center text-[13px] leading-tight text-ink hover:border-brand hover:bg-mint";
   return (
@@ -245,7 +245,7 @@ function DocumentQuickActions({ shareHref, onTemplates }: { shareHref?: string; 
         <BoltIcon size={22} className="text-brand" /> Quick Actions
       </h2>
       <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <li><button type="button" className={tile}><UploadIcon size={24} className="text-brand" /> Upload Document</button></li>
+        <li><button type="button" data-pending="Uploads" className={tile}><UploadIcon size={24} className="text-brand" /> Upload Document</button></li>
         <li>
           {shareHref ? (
             <Link href={shareHref} className={tile}><GroupsIcon size={24} className="text-brand" /> Share with Client</Link>
@@ -254,7 +254,7 @@ function DocumentQuickActions({ shareHref, onTemplates }: { shareHref?: string; 
           )}
         </li>
         <li><button type="button" onClick={onTemplates} className={tile}><DescriptionIcon size={24} className="text-brand" /> Use Template</button></li>
-        <li><button type="button" className={tile}><FolderIcon size={24} className="text-brand" /> Manage Files</button></li>
+        <li><button type="button" data-pending="File management" className={tile}><FolderIcon size={24} className="text-brand" /> Manage Files</button></li>
       </ul>
     </section>
   );
@@ -309,7 +309,7 @@ export function DocumentInformation({ d }: { d: CaseDocument }) {
   );
 }
 
-// shortcut: download and delete need file storage (delete also a confirm step); wire them to the documents API.
+// shortcut: download and delete need file storage (delete also a confirm step; data-pending shows a notice); wire them to the documents API.
 export function DocumentActions({ d }: { d: CaseDocument }) {
   const share = shareHref(d);
   const outline = "inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] px-3 py-2.5 font-heading text-sm font-bold";
@@ -319,9 +319,9 @@ export function DocumentActions({ d }: { d: CaseDocument }) {
         <a href="#document-preview" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
           <VisibilityIcon size={20} /> Preview
         </a>
-        <button type="button" className={`${outline} border-brand text-navy hover:bg-mint`}><DownloadIcon size={20} className="text-brand" /> Download</button>
+        <button type="button" data-pending="Downloads" className={`${outline} border-brand text-navy hover:bg-mint`}><DownloadIcon size={20} className="text-brand" /> Download</button>
         {share && <Link href={share} className={`${outline} border-brand text-navy hover:bg-mint`}><ShareIcon size={20} className="text-brand" /> Share with Client</Link>}
-        <button type="button" className={`${outline} border-[#e98b8b] text-[#c62828] hover:bg-[#fdeaea]`}><DeleteIcon size={20} /> Delete File</button>
+        <button type="button" data-pending="Deleting files" className={`${outline} border-[#e98b8b] text-[#c62828] hover:bg-[#fdeaea]`}><DeleteIcon size={20} /> Delete File</button>
       </div>
     </Card>
   );
@@ -375,9 +375,9 @@ export function RelatedFiles({ d }: { d: CaseDocument }) {
               </span>
               <span className="text-[13px] text-body">{r.uploaded.replace(" · ", " • ")} • {formatSize(r.sizeKb)}</span>
               <span className="flex items-center">
-                {/* shortcut: download and the menu need file storage; wire them to the documents API. */}
-                <button type="button" aria-label={`Download ${r.name}`} className={iconBtn}><DownloadIcon size={20} /></button>
-                <button type="button" aria-label={`More actions for ${r.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={20} /></button>
+                {/* shortcut: download and the menu need file storage (data-pending shows a notice); wire them to the documents API. */}
+                <button type="button" data-pending="Downloads" aria-label={`Download ${r.name}`} className={iconBtn}><DownloadIcon size={20} /></button>
+                <button type="button" data-pending="More actions" aria-label={`More actions for ${r.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={20} /></button>
               </span>
             </li>
           ))}
@@ -387,7 +387,7 @@ export function RelatedFiles({ d }: { d: CaseDocument }) {
   );
 }
 
-// shortcut: notes are not saved yet (no backend); keep them private to the advocate when wiring it up.
+// shortcut: notes are not saved yet (no backend, data-pending shows a notice); keep them private to the advocate when wiring it up.
 export function DocumentNotes() {
   return (
     <Card icon={<EditNoteIcon size={26} />} title="Notes">
@@ -395,7 +395,7 @@ export function DocumentNotes() {
         <label htmlFor="document-notes" className="sr-only">Private notes</label>
         <textarea id="document-notes" rows={4} placeholder="Add your private notes about this document..." className="w-full resize-y rounded-xl border border-line px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20" />
         <div className="mt-3 flex justify-end">
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Saving notes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <SaveIcon size={18} /> Save Note
           </button>
         </div>

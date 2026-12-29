@@ -413,8 +413,8 @@ function Done({ amount, method, children }: { amount: number; method?: PayoutMet
           icon={<DescriptionIcon size={26} />}
           title="Withdrawal Receipt"
           action={
-            // shortcut: no receipt PDF yet; generate it server-side from the stored request.
-            <button type="button" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
+            // shortcut: no receipt PDF yet (data-pending shows a notice); generate it server-side from the stored request.
+            <button type="button" data-pending="Receipt downloads" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
               Download Receipt <DownloadIcon size={18} />
             </button>
           }

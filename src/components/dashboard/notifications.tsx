@@ -201,12 +201,12 @@ function NotificationDetails({ n, onBack }: { n?: Notification; onBack: () => vo
                 <h4 className="flex items-center gap-2 bg-[#f1f8f4] px-4 py-2.5 font-heading font-bold text-navy">
                   <BoltIcon size={22} className="text-brand" /> Quick Actions
                 </h4>
-                {/* shortcut: Accept/Decline have no backend; wire them to the appointments API with a confirm step. */}
+                {/* shortcut: Accept/Decline have no backend (data-pending shows a notice); wire them to the appointments API with a confirm step. */}
                 <div className="flex flex-wrap gap-2 p-3">
-                  <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
+                  <button type="button" data-pending="Accepting requests" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
                     <CheckIcon size={18} /> Accept Request
                   </button>
-                  <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#d93636] px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-[#c62828] hover:bg-[#fdeaea]">
+                  <button type="button" data-pending="Declining requests" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#d93636] px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-[#c62828] hover:bg-[#fdeaea]">
                     <CloseIcon size={18} /> Decline Request
                   </button>
                   <Link href={`/advocate/requests/${a.id}`} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-navy hover:bg-mint">

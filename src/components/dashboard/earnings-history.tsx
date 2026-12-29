@@ -57,7 +57,7 @@ const PAGE_SIZE = 5;
 const th = "px-3 py-3 text-left font-semibold whitespace-nowrap text-navy";
 const td = "px-3 py-3 align-middle";
 
-// shortcut: the date range is fixed to the sample month and View has no detail screen; wire both with the earnings API.
+// shortcut: the date range is fixed to the sample month and View has no detail screen (both carry data-pending); wire both with the earnings API.
 export function LedgerTable() {
   const [tab, setTab] = useState<EntryType | "All">("All");
   const [page, setPage] = useState(1);
@@ -89,7 +89,7 @@ export function LedgerTable() {
             );
           })}
         </div>
-        <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-ink">
+        <button type="button" data-pending="Date ranges" className="inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-ink">
           <CalendarMonthIcon size={18} className="text-brand" /> Dec 01 – Dec 31, 2025 <ExpandMoreIcon size={18} />
         </button>
       </div>
@@ -109,7 +109,7 @@ export function LedgerTable() {
                 <td className={`${td} font-semibold whitespace-nowrap ${e.amount < 0 ? "text-[#c62828]" : "text-[#137a46]"}`}>{signedPkr(e.amount)}</td>
                 <td className={td}><MoneyStatusChip status={e.status} /></td>
                 <td className={td}>
-                  <button type="button" aria-label={`View ${e.description}, ${e.date}`} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-medium text-navy hover:border-brand">
+                  <button type="button" data-pending="Transaction details" aria-label={`View ${e.description}, ${e.date}`} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-medium text-navy hover:border-brand">
                     <VisibilityIcon size={16} className="text-navy" /> View
                   </button>
                 </td>

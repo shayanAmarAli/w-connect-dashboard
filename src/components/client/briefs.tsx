@@ -251,7 +251,7 @@ export function AssignedAdvocate({ advocateId, status }: { advocateId: string; s
   );
 }
 
-// shortcut: downloads have no backend yet; wire them to the documents API.
+// shortcut: downloads have no backend yet (data-pending); wire them to the documents API.
 export function RelatedDocuments({ b }: { b: Brief }) {
   return (
     <Card icon={<AttachFileIcon size={26} />} title="Related Documents">
@@ -264,7 +264,7 @@ export function RelatedDocuments({ b }: { b: Brief }) {
               <DocIcon kind={d.kind} size={28} />
               <span className="min-w-0 flex-1 truncate text-[15px] text-navy">{d.name}</span>
               <span className="text-[13px] whitespace-nowrap text-body">({d.sizeKb} KB)</span>
-              <button type="button" aria-label={`Download ${d.name}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-brand hover:bg-mint">
+              <button type="button" aria-label={`Download ${d.name}`} data-pending="Downloads" className="flex size-9 shrink-0 items-center justify-center rounded-full text-brand hover:bg-mint">
                 <DownloadIcon size={20} />
               </button>
             </li>
@@ -275,7 +275,7 @@ export function RelatedDocuments({ b }: { b: Brief }) {
   );
 }
 
-// shortcut: Upload Document has no backend yet; wire it to the documents API with a file picker.
+// shortcut: Upload Document has no backend yet (data-pending); wire it to the documents API with a file picker.
 export function BriefActions({ b }: { b: Brief }) {
   return (
     <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4 shadow-soft">
@@ -288,7 +288,7 @@ export function BriefActions({ b }: { b: Brief }) {
             <ChatIcon size={18} /> Send Message
           </Link>
         )}
-        <button type="button" className={`${outlinePill} py-2`}>
+        <button type="button" data-pending="Uploads" className={`${outlinePill} py-2`}>
           <UploadIcon size={18} /> Upload Document
         </button>
       </span>

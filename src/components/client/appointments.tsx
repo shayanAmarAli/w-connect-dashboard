@@ -118,7 +118,8 @@ export function AppointmentTabs() {
   );
 }
 
-// shortcut: the "more" menu (reschedule, cancel) is not designed or wired; add it with the appointments API.
+// shortcut: the "more" menu (reschedule, cancel) is not designed or wired, so it carries data-pending; add it with the
+// appointments API.
 function UpcomingCard({ a }: { a: ClientAppointment }) {
   const adv = findAdvocate(a.advocateId);
   const d = dateParts(a.date);
@@ -127,7 +128,7 @@ function UpcomingCard({ a }: { a: ClientAppointment }) {
     <article className="rounded-2xl border border-line bg-white p-5 shadow-soft">
       <div className="flex items-center justify-between gap-3">
         <StatusChip status={a.status} />
-        <button type="button" aria-label="More actions" className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint">
+        <button type="button" aria-label="More actions" data-pending="More actions" className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint">
           <MoreVertIcon size={22} />
         </button>
       </div>
@@ -168,7 +169,7 @@ function UpcomingCard({ a }: { a: ClientAppointment }) {
 const NOTE = { Confirmed: "Consultation confirmed.", Completed: "Consultation completed successfully.", Cancelled: "Appointment cancelled." } as const;
 
 // One past or cancelled appointment. On Consultations (16) the row drops the rating and adds the summary download.
-// shortcut: the summary download has no backend yet; wire it to the consultations API.
+// shortcut: the summary download has no backend yet (data-pending); wire it to the consultations API.
 function AppointmentRow({ a, consultation = false }: { a: ClientAppointment; consultation?: boolean }) {
   const adv = findAdvocate(a.advocateId);
   const d = dateParts(a.date);
@@ -198,7 +199,7 @@ function AppointmentRow({ a, consultation = false }: { a: ClientAppointment; con
           </Link>
         )}
         {consultation && (
-          <button type="button" aria-label={`Download consultation summary with ${adv.name}`} className="flex size-9 items-center justify-center rounded-full bg-mint text-brand hover:bg-mint-strong">
+          <button type="button" aria-label={`Download consultation summary with ${adv.name}`} data-pending="Downloads" className="flex size-9 items-center justify-center rounded-full bg-mint text-brand hover:bg-mint-strong">
             <DownloadIcon size={20} />
           </button>
         )}
@@ -285,7 +286,7 @@ export function NextConsultation() {
               <span className="flex size-12 items-center justify-center rounded-full bg-mint text-brand hover:bg-mint-strong"><VideocamIcon size={24} /></span>
               Turn Off
             </button>
-            <button type="button" className={control}>
+            <button type="button" data-pending="Ending calls" className={control}>
               <span className="flex size-12 items-center justify-center rounded-full bg-[#e53935] text-white hover:bg-[#c62828]"><CallIcon size={24} className="rotate-[135deg]" /></span>
               End Call
             </button>
@@ -303,7 +304,7 @@ export function NextConsultation() {
   );
 }
 
-// shortcut: Upload File has no backend yet; wire it to the documents API with a file picker.
+// shortcut: Upload File has no backend yet (data-pending); wire it to the documents API with a file picker.
 export function NeedDocuments() {
   return (
     <section className="rounded-2xl border border-line bg-linear-to-br from-[#f4faf6] to-[#dff0e6] p-5 shadow-soft">
@@ -311,7 +312,7 @@ export function NeedDocuments() {
         <AttachFileIcon size={26} className="text-brand" /> Need Documents?
       </h2>
       <p className="mt-1 text-sm text-ink">Share files during the call.</p>
-      <button type="button" className={`${outlinePill} mt-3 bg-white/70 py-2`}>
+      <button type="button" data-pending="Uploads" className={`${outlinePill} mt-3 bg-white/70 py-2`}>
         <UploadIcon size={18} /> Upload File
       </button>
     </section>

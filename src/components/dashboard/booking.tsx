@@ -29,7 +29,7 @@ function startTimes(minutes: number) {
   return out;
 }
 
-// shortcut: Book Appointment has no backend yet; post the booking to the appointments API (it will also need a client).
+// shortcut: Book Appointment has no backend yet (data-pending shows a notice); post the booking to the appointments API (it will also need a client).
 export function BookingForm() {
   const [type, setType] = useState("Video Call");
   const [date, setDate] = useState("2025-12-22");
@@ -70,7 +70,7 @@ export function BookingForm() {
               {DURATIONS.map((m) => <Choice key={m} name="duration" checked={minutes === m} onSelect={() => setMinutes(m)}>{m} Minutes</Choice>)}
             </div>
           </div>
-          <button type="button" className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Booking appointments" className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
             <CalendarMonthIcon size={22} /> Book Appointment
           </button>
         </div>

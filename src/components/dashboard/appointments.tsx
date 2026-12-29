@@ -26,7 +26,7 @@ import { findCase } from "./sample-data";
 import { Avatar, Card, StatCard, ViewAll } from "./ui";
 
 // Appointments (screen 35) and Appointment Details (42) parts. Actions that need a backend (join a call, reschedule,
-// cancel, save a note) render as in the mockups but do nothing yet.
+// cancel, save a note) carry data-pending, so a click explains they are not connected yet.
 
 export function AppointmentStats() {
   const count = (f: (a: Appointment) => boolean) => APPOINTMENTS.filter(f).length;
@@ -238,21 +238,22 @@ export function AppointmentTimeline({ a }: { a: Appointment }) {
   );
 }
 
-// shortcut: join, reschedule and cancel have no backend yet; wire them to the appointments API (cancel needs a confirm step).
+// shortcut: join, reschedule and cancel have no backend yet (data-pending shows a notice); wire them to the appointments API
+// (cancel needs a confirm step).
 export function AppointmentActions({ a }: { a: Appointment }) {
   const outline = "flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand py-3 font-heading text-[15px] font-bold text-navy hover:bg-mint";
   return (
     <Card icon={<BoltIcon size={26} />} title="Appointment Actions">
       <div className="flex flex-col gap-3 px-5 pt-2 pb-5">
         {a.status === "Confirmed" && a.mode === "Video Call" && (
-          <button type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Video meetings" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
             <VideocamIcon size={22} /> Join Video Meeting <ArrowForwardIcon size={20} />
           </button>
         )}
         {isUpcoming(a) && (
           <>
-            <button type="button" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Reschedule Appointment</button>
-            <button type="button" className={outline}><CloseIcon size={20} className="text-brand" /> Cancel Appointment</button>
+            <button type="button" data-pending="Rescheduling" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Reschedule Appointment</button>
+            <button type="button" data-pending="Cancelling appointments" className={outline}><CloseIcon size={20} className="text-brand" /> Cancel Appointment</button>
           </>
         )}
         <Link href="/advocate/messages" className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
@@ -261,7 +262,7 @@ export function AppointmentActions({ a }: { a: Appointment }) {
   );
 }
 
-// shortcut: notes are not saved yet (no backend); keep the text private to the advocate when wiring it up.
+// shortcut: notes are not saved yet (no backend, data-pending shows a notice); keep the text private to the advocate when wiring it up.
 export function AppointmentNotes() {
   return (
     <Card icon={<DescriptionIcon size={26} />} title="Notes">
@@ -270,7 +271,7 @@ export function AppointmentNotes() {
         <textarea id="appointment-notes" rows={5} placeholder="Add private notes about this appointment..." className="w-full resize-y rounded-xl border border-line px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20" />
         <div className="mt-3 flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[13px] text-body"><LockIcon size={16} /> Only visible to you</span>
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Saving notes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <SaveIcon size={18} /> Save Note
           </button>
         </div>

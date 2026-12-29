@@ -77,8 +77,8 @@ export function MessagesInbox() {
               <SearchIcon size={20} className="mr-2 shrink-0 text-muted" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clients..." className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted" />
           </label>
-          {/* shortcut: no filter options designed yet; open a filter menu once the messages API supports it. */}
-          <button type="button" aria-label="Filter conversations" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mint text-brand hover:bg-mint-strong">
+          {/* shortcut: no filter options designed yet (data-pending shows a notice); open a filter menu once the messages API supports it. */}
+          <button type="button" data-pending="Filters" aria-label="Filter conversations" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mint text-brand hover:bg-mint-strong">
             <FilterListIcon size={22} />
           </button>
         </div>
@@ -143,9 +143,9 @@ function Thread({ c }: { c: Conversation }) {
           <p className="text-sm text-body">Client • {c.area}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* shortcut: calls need the video provider; wire Call and Video when it is chosen. */}
-          <button type="button" className={outline}><CallIcon size={18} className="text-brand" /> Call</button>
-          <button type="button" className={outline}><VideocamIcon size={18} className="text-brand" /> Video</button>
+          {/* shortcut: calls need the video provider (data-pending shows a notice); wire Call and Video when it is chosen. */}
+          <button type="button" data-pending="Calls" className={outline}><CallIcon size={18} className="text-brand" /> Call</button>
+          <button type="button" data-pending="Video calls" className={outline}><VideocamIcon size={18} className="text-brand" /> Video</button>
           <Link href={`/advocate/clients/${c.clientId}`} className={outline}><PersonIcon size={18} className="text-brand" /> View Profile</Link>
           <Link href={`/advocate/clients/${c.clientId}/communication`} aria-label={`Communication and documents with ${name}`} title="Communication & documents" className="flex size-10 items-center justify-center rounded-full border border-line text-brand hover:border-brand">
             <ForumIcon size={20} />
@@ -183,7 +183,7 @@ function Thread({ c }: { c: Conversation }) {
         })}
       </ol>
 
-      {/* shortcut: attachments and sending need the messages API; wire the composer to it. */}
+      {/* shortcut: attachments and sending need the messages API (data-pending shows a notice); wire the composer to it. */}
       <div className="border-t border-line px-4 py-4 sm:px-5">
         <div className="flex flex-wrap gap-2">
           {[
@@ -191,7 +191,7 @@ function Thread({ c }: { c: Conversation }) {
             { label: "Upload Image", icon: <ImageIcon size={18} /> },
             { label: "Upload Doc", icon: <DescriptionIcon size={18} /> },
           ].map((b) => (
-            <button key={b.label} type="button" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-[#f7faf8] px-3 py-1.5 text-[13px] text-ink hover:border-brand">
+            <button key={b.label} type="button" data-pending="Attachments" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-[#f7faf8] px-3 py-1.5 text-[13px] text-ink hover:border-brand">
               <span className="text-ink">{b.icon}</span>
               {b.label}
             </button>
@@ -200,7 +200,7 @@ function Thread({ c }: { c: Conversation }) {
         <div className="mt-3 flex gap-2">
           <label htmlFor="message-input" className="sr-only">Message {name}</label>
           <textarea id="message-input" rows={2} placeholder="Type your message..." className="min-w-0 flex-1 resize-none rounded-xl border border-line px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20" />
-          <button type="button" aria-label="Send message" className="flex w-16 shrink-0 items-center justify-center rounded-xl bg-brand text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Sending messages" aria-label="Send message" className="flex w-16 shrink-0 items-center justify-center rounded-xl bg-brand text-white hover:bg-brand-deep">
             <SendIcon size={26} className="-rotate-[25deg]" />
           </button>
         </div>

@@ -72,8 +72,8 @@ export function ProfileCard() {
           <li className="flex items-center gap-2.5 break-all"><MailIcon size={20} />{u.email}</li>
           <li className="flex items-center gap-2.5"><LocationOnIcon size={20} />{u.city}, Pakistan</li>
         </ul>
-        {/* shortcut: photo upload has no backend; wire Change Photo to the profile API. */}
-        <button type="button" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-brand px-4 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
+        {/* shortcut: photo upload has no backend (data-pending); wire Change Photo to the profile API. */}
+        <button type="button" data-pending="Photo uploads" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-brand px-4 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
           <ImageIcon size={18} /> Change Photo
         </button>
       </div>
@@ -151,8 +151,8 @@ function PersonalInfo() {
       </div>
       <div className="mt-5 flex flex-wrap justify-between gap-3">
         <button type="reset" className="rounded-full bg-mint px-6 py-2.5 font-heading text-sm font-bold text-brand hover:bg-mint-strong">Cancel</button>
-        {/* shortcut: profile changes are not saved (no backend); make this a submit once the profile API exists. */}
-        <button type="button" className={primary}>Update Profile <ArrowForwardIcon size={18} /></button>
+        {/* shortcut: profile changes are not saved (no backend, data-pending); make this a submit once the profile API exists. */}
+        <button type="button" data-pending="Updating your profile" className={primary}>Update Profile <ArrowForwardIcon size={18} /></button>
       </div>
     </form>
   );
@@ -184,8 +184,8 @@ function NotificationsTab() {
         ))}
       </div>
       <div className="mt-4 flex justify-end">
-        {/* shortcut: switches work in the page but are not saved; wire to the notification settings API. */}
-        <button type="button" className={primary}><SaveIcon size={18} /> Update Preferences</button>
+        {/* shortcut: switches work in the page but are not saved (data-pending); wire to the notification settings API. */}
+        <button type="button" data-pending="Saving notification preferences" className={primary}><SaveIcon size={18} /> Update Preferences</button>
       </div>
     </div>
   );
@@ -216,8 +216,8 @@ function PreferencesTab() {
         </div>
       </div>
       <div className="mt-5 flex justify-end">
-        {/* shortcut: language and timezone are not saved (no backend); wire to the profile API. */}
-        <button type="button" className={primary}><SaveIcon size={18} /> Save Preferences</button>
+        {/* shortcut: language and timezone are not saved (no backend, data-pending); wire to the profile API. */}
+        <button type="button" data-pending="Saving preferences" className={primary}><SaveIcon size={18} /> Save Preferences</button>
       </div>
     </div>
   );

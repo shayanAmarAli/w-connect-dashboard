@@ -240,7 +240,7 @@ function EventList({ events }: { events: CalendarEvent[] }) {
   );
 }
 
-// shortcut: Add New Event has no backend yet; open an event form and save it through the calendar API.
+// shortcut: Add New Event has no backend yet (data-pending shows a notice); open an event form and save it through the calendar API.
 function DayPanel({ selected, onSelect }: { selected: string; onSelect: (iso: string) => void }) {
   const btn = "rounded-full border border-line bg-white p-1 text-ink hover:bg-mint disabled:opacity-30";
   return (
@@ -258,7 +258,7 @@ function DayPanel({ selected, onSelect }: { selected: string; onSelect: (iso: st
         <EventList events={eventsOn(selected)} />
       </div>
       <div className="px-5 pb-5">
-        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
+        <button type="button" data-pending="Adding events" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
           <AddIcon size={22} /> Add New Event
         </button>
       </div>

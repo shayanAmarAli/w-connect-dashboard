@@ -161,7 +161,7 @@ export function ConsultationHistory({ client }: { client: Client }) {
   );
 }
 
-// shortcut: downloads have no backend yet; wire them to the documents API.
+// shortcut: downloads have no backend yet (data-pending shows a notice); wire them to the documents API.
 export function ClientDocuments({ client }: { client: Client }) {
   const docs = clientDocuments(client.id);
   return (
@@ -177,7 +177,7 @@ export function ClientDocuments({ client }: { client: Client }) {
                 <Link href={`/advocate/documents/${d.id}`} className="min-w-0 flex-1 basis-48 truncate text-[15px] text-navy hover:text-brand">{d.name}</Link>
                 <span className="text-[13px] whitespace-nowrap text-body">{d.uploaded.split(" · ")[0]} • {formatSize(d.sizeKb)}</span>
               </span>
-              <button type="button" aria-label={`Download ${d.name}`} className="rounded-full p-1.5 text-brand hover:bg-mint"><DownloadIcon size={22} /></button>
+              <button type="button" data-pending="Downloads" aria-label={`Download ${d.name}`} className="rounded-full p-1.5 text-brand hover:bg-mint"><DownloadIcon size={22} /></button>
             </li>
           ))}
         </ul>
@@ -216,7 +216,7 @@ export function CaseSummary({ client }: { client: Client }) {
   );
 }
 
-// shortcut: editing and adding notes have no backend yet; save them through the notes API, private to the advocate.
+// shortcut: editing and adding notes have no backend yet (data-pending shows a notice); save them through the notes API, private to the advocate.
 export function ClientNotes({ client }: { client: Client }) {
   const notes = CLIENT_NOTES[client.id] ?? [];
   return (
@@ -229,7 +229,7 @@ export function ClientNotes({ client }: { client: Client }) {
               <p className="text-[15px] text-ink">{n.text}</p>
               <p className="mt-0.5 text-[13px] text-body">Added by {n.by} • {n.at}</p>
             </div>
-            <button type="button" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand bg-white px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
+            <button type="button" data-pending="Editing notes" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand bg-white px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
               <EditIcon size={18} /> Edit
             </button>
           </div>
@@ -238,7 +238,7 @@ export function ClientNotes({ client }: { client: Client }) {
         <textarea id="client-note" rows={3} placeholder="Add a private note about this client..." className="w-full resize-y rounded-xl border border-line px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[13px] text-body"><LockIcon size={16} /> Only visible to you</span>
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Saving notes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <SaveIcon size={18} /> Save Note
           </button>
         </div>
@@ -259,7 +259,7 @@ type ChatTab = (typeof CHAT_TABS)[number]["key"];
 
 const ADVOCATE = { name: "Ayesha Khan", photo: "/images/people/ayesha-khan.webp" };
 
-// shortcut: sending, attaching and emoji have no backend yet; wire the composer to the messages API.
+// shortcut: sending, attaching and emoji have no backend yet (data-pending shows a notice); wire the composer to the messages API.
 export function ClientChat({ client, conversation }: { client: Client; conversation: Conversation }) {
   const [tab, setTab] = useState<ChatTab>("messages");
   const shared = clientDocuments(client.id).filter((d) => d.sharedWithClient);
@@ -328,12 +328,12 @@ export function ClientChat({ client, conversation }: { client: Client; conversat
           </ul>
           <div className="flex items-center gap-2 border-t border-line p-3">
             <div className="flex min-w-0 flex-1 items-center gap-1 rounded-xl border border-line px-2 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
-              <button type="button" aria-label="Attach a file" className="rounded-full p-1.5 text-ink hover:bg-mint"><AttachFileIcon size={22} /></button>
+              <button type="button" data-pending="Attachments" aria-label="Attach a file" className="rounded-full p-1.5 text-ink hover:bg-mint"><AttachFileIcon size={22} /></button>
               <label htmlFor="composer" className="sr-only">Message {client.name}</label>
               <input id="composer" type="text" placeholder="Type your message..." className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-ink outline-none placeholder:text-muted" />
-              <button type="button" aria-label="Insert emoji" className="rounded-full p-1.5 text-ink hover:bg-mint"><MoodIcon size={22} /></button>
+              <button type="button" data-pending="Emoji" aria-label="Insert emoji" className="rounded-full p-1.5 text-ink hover:bg-mint"><MoodIcon size={22} /></button>
             </div>
-            <button type="button" aria-label="Send message" className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand text-white hover:bg-brand-deep">
+            <button type="button" data-pending="Sending messages" aria-label="Send message" className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand text-white hover:bg-brand-deep">
               <SendIcon size={22} className="-rotate-[25deg]" />
             </button>
           </div>
@@ -398,7 +398,7 @@ export function ChatActivity({ conversation }: { conversation: Conversation }) {
   );
 }
 
-// shortcut: upload, download and share have no backend yet; wire them to the documents API.
+// shortcut: upload, download and share have no backend yet (data-pending shows a notice); wire them to the documents API.
 export function ShareDocument({ client }: { client: Client }) {
   const files = clientDocuments(client.id).slice(0, 3);
   return (
@@ -408,7 +408,7 @@ export function ShareDocument({ client }: { client: Client }) {
           <UploadIcon size={40} className="text-brand" />
           <p className="mt-1 text-[15px] text-ink">Drag &amp; drop files here or click to upload</p>
           <p className="mt-0.5 text-[13px] text-body">Supported: PDF, DOC, DOCX, JPG, PNG (Max 10 MB)</p>
-          <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-full border-[1.5px] border-brand bg-white px-5 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
+          <button type="button" data-pending="Uploads" className="mt-3 inline-flex items-center gap-2 rounded-full border-[1.5px] border-brand bg-white px-5 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
             <FolderIcon size={20} /> Browse Files
           </button>
         </div>
@@ -427,8 +427,8 @@ export function ShareDocument({ client }: { client: Client }) {
                   <Link href={`/advocate/documents/${d.id}`} className="block truncate text-[15px] font-semibold text-navy hover:text-brand">{d.name}</Link>
                   <span className="block text-[13px] text-body">{formatSize(d.sizeKb)}</span>
                 </span>
-                <button type="button" aria-label={`Download ${d.name}`} className="rounded-full p-1.5 text-brand hover:bg-mint"><DownloadIcon size={22} /></button>
-                <button type="button" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-3 py-1 font-heading text-sm font-bold text-brand hover:bg-mint">
+                <button type="button" data-pending="Downloads" aria-label={`Download ${d.name}`} className="rounded-full p-1.5 text-brand hover:bg-mint"><DownloadIcon size={22} /></button>
+                <button type="button" data-pending="Sharing files" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-3 py-1 font-heading text-sm font-bold text-brand hover:bg-mint">
                   <ShareIcon size={18} /> Share
                 </button>
               </li>

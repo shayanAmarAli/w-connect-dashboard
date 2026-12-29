@@ -109,7 +109,8 @@ export function AccountPreferences() {
   );
 }
 
-// shortcut: Change Password and View Activity have no backend and the 2FA switch is not saved; wire them to the auth API.
+// shortcut: Change Password and View Activity have no backend (data-pending shows a notice) and the 2FA switch is not
+// saved; wire them to the auth API.
 export function SecuritySettings() {
   return (
     <Card icon={<VerifiedUserIcon size={26} />} title="Security Settings">
@@ -117,7 +118,7 @@ export function SecuritySettings() {
         <div className={row}>
           <LockIcon size={24} className="text-brand" />
           <RowText title="Change Password" text="Keep your account secure" />
-          <button type="button" className={outline}>Change Password <ArrowForwardIcon size={18} /></button>
+          <button type="button" data-pending="Password changes" className={outline}>Change Password <ArrowForwardIcon size={18} /></button>
         </div>
         <Toggle className={row}>
           <ShieldIcon size={24} className="text-brand" />
@@ -126,7 +127,7 @@ export function SecuritySettings() {
         <div className={row}>
           <HistoryIcon size={24} className="text-brand" />
           <RowText title="Login Activity" text="View your recent logins" />
-          <button type="button" className={outline}>View Activity <ArrowForwardIcon size={18} /></button>
+          <button type="button" data-pending="Account activity" className={outline}>View Activity <ArrowForwardIcon size={18} /></button>
         </div>
       </div>
     </Card>
@@ -159,7 +160,8 @@ export function NotificationsCard() {
   );
 }
 
-// shortcut: visibility is not saved and Download Data / Request Deletion have no backend; deletion needs a confirm step.
+// shortcut: visibility is not saved and Download Data / Request Deletion have no backend (data-pending shows a notice);
+// deletion needs a confirm step.
 export function PrivacyData() {
   return (
     <Card icon={<ShieldIcon size={26} />} title="Privacy & Data">
@@ -179,12 +181,12 @@ export function PrivacyData() {
         <div className={row}>
           <DescriptionIcon size={24} className="text-brand" />
           <RowText title="Data Download" text="Download your account data" />
-          <button type="button" className={outline}>Download Data <DownloadIcon size={18} /></button>
+          <button type="button" data-pending="Data downloads" className={outline}>Download Data <DownloadIcon size={18} /></button>
         </div>
         <div className={row}>
           <DeleteIcon size={24} className="text-[#c62828]" />
           <RowText title="Delete Account" text="Permanently delete your account" />
-          <button type="button" className="inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#d93636] px-4 py-2 font-heading text-sm font-bold whitespace-nowrap text-[#c62828] hover:bg-[#fdeaea]">
+          <button type="button" data-pending="Account deletion" className="inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#d93636] px-4 py-2 font-heading text-sm font-bold whitespace-nowrap text-[#c62828] hover:bg-[#fdeaea]">
             Request Deletion <DeleteIcon size={18} />
           </button>
         </div>
@@ -208,7 +210,7 @@ export function AboutCard() {
 }
 
 // —— Notification Preferences (screen 52) ——
-// shortcut: channel, category and timing choices are not saved (no backend); wire Save to the notification settings API.
+// shortcut: channel, category and timing choices are not saved (no backend, data-pending shows a notice); wire Save to the notification settings API.
 
 const CHANNELS = [
   { label: "Email", icon: <MailIcon size={30} /> },
@@ -288,7 +290,7 @@ export function NotificationTiming() {
           </div>
         </fieldset>
         <div className="mt-5 flex justify-end border-t border-line pt-4">
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Saving preferences" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <SaveIcon size={18} /> Save Preferences
           </button>
         </div>

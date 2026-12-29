@@ -124,8 +124,8 @@ export function PaymentHistory() {
                 <td className={td}><Method method={p.method} /></td>
                 <td className={td}><PaymentStatus /></td>
                 <td className={td}>
-                  {/* shortcut: receipt files need a backend; generate and download them with the payments API. */}
-                  <button type="button" aria-label={`Download receipt for ${p.title}, ${datePart(p.at)}`} className="flex size-9 items-center justify-center rounded-full border border-line text-brand hover:border-brand hover:bg-mint">
+                  {/* shortcut: receipt files need a backend (data-pending); generate and download them with the payments API. */}
+                  <button type="button" aria-label={`Download receipt for ${p.title}, ${datePart(p.at)}`} data-pending="Receipt downloads" className="flex size-9 items-center justify-center rounded-full border border-line text-brand hover:border-brand hover:bg-mint">
                     <DownloadIcon size={20} />
                   </button>
                 </td>
@@ -345,9 +345,10 @@ export function PaymentReceipt({ p }: { p: Payment }) {
         </div>
       </article>
       <div className="grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-3">
-        {/* shortcut: receipt download and email need a backend (PDF generation, mail); wire them to the payments API. */}
-        <button type="button" className={outline}><DownloadIcon size={20} /> Download Receipt</button>
-        <button type="button" className={outline}><MailIcon size={20} /> Email Receipt</button>
+        {/* shortcut: receipt download and email need a backend (PDF generation, mail), so they carry data-pending; wire them to
+            the payments API. */}
+        <button type="button" data-pending="Receipt downloads" className={outline}><DownloadIcon size={20} /> Download Receipt</button>
+        <button type="button" data-pending="Emailing receipts" className={outline}><MailIcon size={20} /> Email Receipt</button>
         <button type="button" onClick={() => window.print()} className="inline-flex items-center justify-center gap-2 rounded-full bg-brand px-4 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
           <PrintIcon size={20} /> Print Receipt
         </button>

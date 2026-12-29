@@ -323,7 +323,7 @@ function CaseTimeline({ c, action }: { c: Case; action?: React.ReactNode }) {
   );
 }
 
-// shortcut: download and delete have no backend yet; wire them to the documents API (delete needs a confirm step).
+// shortcut: download and delete have no backend yet (data-pending shows a notice); wire them to the documents API (delete needs a confirm step).
 function DocumentRows({ docs }: { docs: CaseDocument[] }) {
   const outline = "inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line px-4 py-1.5 font-heading text-sm font-bold text-navy hover:border-brand";
   if (docs.length === 0) return <p className="px-5 pt-1 pb-5 text-sm text-muted">No documents uploaded for this case yet.</p>;
@@ -340,8 +340,8 @@ function DocumentRows({ docs }: { docs: CaseDocument[] }) {
           </span>
           <span className="flex flex-wrap gap-2">
             <Link href={`/advocate/documents/${d.id}`} className={outline}><VisibilityIcon size={18} className="text-brand" /> Preview</Link>
-            <button type="button" className={outline}><DownloadIcon size={18} className="text-brand" /> Download</button>
-            <button type="button" className={`${outline} hover:border-[#d93636]`}><DeleteIcon size={18} className="text-[#d93636]" /> Delete</button>
+            <button type="button" data-pending="Downloads" className={outline}><DownloadIcon size={18} className="text-brand" /> Download</button>
+            <button type="button" data-pending="Deleting files" className={`${outline} hover:border-[#d93636]`}><DeleteIcon size={18} className="text-[#d93636]" /> Delete</button>
           </span>
         </li>
       ))}
@@ -378,7 +378,7 @@ function ClientDetailsPanel({ client }: { client: Client }) {
   );
 }
 
-// shortcut: notes are not saved yet (no backend); keep the text private to the advocate when wiring it up.
+// shortcut: notes are not saved yet (no backend, data-pending shows a notice); keep the text private to the advocate when wiring it up.
 function CaseNotes() {
   return (
     <Card icon={<EditNoteIcon size={26} />} title="Notes">
@@ -387,7 +387,7 @@ function CaseNotes() {
         <textarea id="case-notes" rows={5} placeholder="Add private notes about this case..." className="w-full resize-y rounded-xl border border-line px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20" />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[13px] text-body"><LockIcon size={16} /> Only visible to you</span>
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          <button type="button" data-pending="Saving notes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <SaveIcon size={18} /> Save Note
           </button>
         </div>
@@ -414,17 +414,17 @@ export function CaseClientCard({ client }: { client: Client }) {
   );
 }
 
-// shortcut: add update, upload and schedule hearing have no backend yet; wire them to the cases API.
+// shortcut: add update, upload and schedule hearing have no backend yet (data-pending shows a notice); wire them to the cases API.
 export function CaseActions({ c }: { c: Case }) {
   const outline = "flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand py-2.5 font-heading text-[15px] font-bold text-navy hover:bg-mint";
   return (
     <Card icon={<BoltIcon size={26} />} title="Case Actions">
       <div className="flex flex-col gap-3 px-5 pt-2 pb-5">
-        <button type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
+        <button type="button" data-pending="Case updates" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
           <SendIcon size={20} className="-rotate-[25deg]" /> Add Case Update
         </button>
-        <button type="button" className={outline}><UploadIcon size={20} className="text-brand" /> Upload Documents</button>
-        <button type="button" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Schedule Next Hearing</button>
+        <button type="button" data-pending="Uploads" className={outline}><UploadIcon size={20} className="text-brand" /> Upload Documents</button>
+        <button type="button" data-pending="Scheduling hearings" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Schedule Next Hearing</button>
         <Link href={messageHref(c.clientId)} className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
       </div>
     </Card>

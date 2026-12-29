@@ -128,8 +128,8 @@ export function ReviewList() {
                   <p className="font-heading text-lg font-bold text-navy">{adv.name}</p>
                   <p className="text-sm text-body">{a.topic} • {dateParts(a.date).long}</p>
                 </div>
-                {/* shortcut: reviews can't be saved yet (no backend); open a review form with the reviews API. */}
-                <button type="button" className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+                {/* shortcut: reviews can't be saved yet (no backend, data-pending); open a review form with the reviews API. */}
+                <button type="button" data-pending="Writing reviews" className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 font-heading text-sm font-bold text-white hover:bg-brand-deep">
                   <RateReviewIcon size={18} /> Write a Review
                 </button>
               </li>
@@ -160,12 +160,13 @@ function ReviewCard({ r }: { r: Review }) {
             <span className={chip}><CalendarMonthIcon size={16} /> {r.date}</span>
             <span className={chip}><BalanceIcon size={16} /> {r.duration}</span>
           </div>
-          {/* shortcut: edit and delete have no backend (delete also needs a confirm step); wire them to the reviews API. */}
+          {/* shortcut: edit and delete have no backend (delete also needs a confirm step), so they carry data-pending; wire them
+              to the reviews API. */}
           <div className="flex gap-2">
-            <button type="button" aria-label={`Edit review for ${adv.name}`} className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 px-3 py-1.5 text-[13px] font-semibold text-brand hover:bg-mint">
+            <button type="button" aria-label={`Edit review for ${adv.name}`} data-pending="Editing reviews" className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 px-3 py-1.5 text-[13px] font-semibold text-brand hover:bg-mint">
               <EditIcon size={16} /> Edit
             </button>
-            <button type="button" aria-label={`Delete review for ${adv.name}`} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e98b8b] px-3 py-1.5 text-[13px] font-semibold text-[#c62828] hover:bg-[#fdeaea]">
+            <button type="button" aria-label={`Delete review for ${adv.name}`} data-pending="Deleting reviews" className="inline-flex items-center gap-1.5 rounded-lg border border-[#e98b8b] px-3 py-1.5 text-[13px] font-semibold text-[#c62828] hover:bg-[#fdeaea]">
               <DeleteIcon size={16} /> Delete
             </button>
           </div>
@@ -211,7 +212,7 @@ export function RatingSummary() {
   );
 }
 
-// shortcut: Write a Review has no backend; open a review form for a pending consultation with the reviews API.
+// shortcut: Write a Review has no backend (data-pending); open a review form for a pending consultation with the reviews API.
 export function RateConsultation() {
   return (
     <section className="rounded-2xl border border-line bg-linear-to-br from-[#f4faf6] to-[#dff0e6] p-5 shadow-soft">
@@ -222,7 +223,7 @@ export function RateConsultation() {
           <p className="mt-1 text-sm text-ink">Have you recently consulted an advocate? Share your feedback to help others.</p>
         </div>
       </div>
-      <button type="button" className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+      <button type="button" data-pending="Writing reviews" className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
         Write a Review <ArrowForwardIcon size={18} />
       </button>
     </section>

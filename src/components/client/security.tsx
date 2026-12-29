@@ -128,9 +128,9 @@ export function ChangePassword() {
         <PasswordField id="current-password" label="Current Password" autoComplete="current-password" />
         <PasswordField id="new-password" label="New Password" autoComplete="new-password" />
         <PasswordField id="confirm-password" label="Confirm New Password" autoComplete="new-password" />
-        {/* shortcut: no auth backend yet; validate and submit the change once the auth API exists. Deliberately not a
-            <form>, so a stray submit can't put passwords in the URL. */}
-        <button type="button" className="mt-1 inline-flex items-center justify-center gap-2 self-center rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+        {/* shortcut: no auth backend yet (data-pending); validate and submit the change once the auth API exists.
+            Deliberately not a <form>, so a stray submit can't put passwords in the URL. */}
+        <button type="button" data-pending="Updating your password" className="mt-1 inline-flex items-center justify-center gap-2 self-center rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
           <RefreshIcon size={18} /> Update Password <ArrowForwardIcon size={18} />
         </button>
       </div>
@@ -162,8 +162,9 @@ export function TwoFactor() {
             ))}
           </ul>
         </div>
-        {/* shortcut: the switch works in the page but is not saved, and Manage 2FA has no flow yet; wire both to the auth API. */}
-        <button type="button" className="mt-4 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-5 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
+        {/* shortcut: the switch works in the page but is not saved, and Manage 2FA has no flow yet (data-pending); wire both
+            to the auth API. */}
+        <button type="button" data-pending="Managing 2FA" className="mt-4 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-5 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
           Manage 2FA <ArrowForwardIcon size={18} />
         </button>
       </div>
