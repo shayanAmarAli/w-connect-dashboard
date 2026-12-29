@@ -1,13 +1,10 @@
 import Link from "next/link";
 import {
   AccountBalanceWalletIcon,
-  ArrowUpwardIcon,
   BalanceIcon,
-  BarChartIcon,
   CalendarMonthIcon,
   CheckCircleIcon,
   EditIcon,
-  ExpandMoreIcon,
   FolderIcon,
   ScheduleIcon,
   StarIcon,
@@ -141,57 +138,6 @@ export function ProfileCard({ name, photo }: { name: string; photo: string }) {
       <Link href="/advocate/profile" className="relative mt-5 flex items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
         <EditIcon size={20} /> Update Profile
       </Link>
-    </section>
-  );
-}
-
-// shortcut: the period selector is not wired (only this month's sample data exists); connect it with the earnings API.
-const POINTS = [62, 58, 72, 70, 80, 78, 88, 82, 98, 94, 112, 104, 115, 100];
-
-export function EarningsSnapshot() {
-  const W = 300, H = 120, L = 34, R = 296, T = 8, B = 98;
-  const x = (i: number) => L + (i / (POINTS.length - 1)) * (R - L);
-  const y = (k: number) => B - (k / 150) * (B - T);
-  const line = POINTS.map((k, i) => `${i ? "L" : "M"}${x(i)},${y(k)}`).join(" ");
-  return (
-    <section className="rounded-2xl border border-line bg-white p-4 shadow-soft">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-heading text-[15px] font-bold text-navy">
-          <BarChartIcon size={22} className="text-brand" /> Earnings Overview
-        </h2>
-        <button type="button" className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-[13px] text-ink">
-          This Month <ExpandMoreIcon size={16} />
-        </button>
-      </div>
-      <div className="mt-2 flex items-center gap-3">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Earnings this month, trending up to PKR 125,000" className="h-auto min-w-0 flex-1">
-          <defs>
-            <linearGradient id="snapshot-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#1a8a57" stopOpacity="0.25" />
-              <stop offset="1" stopColor="#1a8a57" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-          {[0, 50, 100, 150].map((k) => (
-            <g key={k}>
-              <line x1={L} x2={R} y1={y(k)} y2={y(k)} stroke="#edf2ef" />
-              <text x={L - 6} y={y(k) + 3.5} textAnchor="end" fontSize="9.5" fill="#3c424c">{k}k</text>
-            </g>
-          ))}
-          {[["Dec 1", 0], ["Dec 8", 3.25], ["Dec 15", 6.5], ["Dec 22", 9.75], ["Dec 31", 13]].map(([l, i]) => (
-            <text key={l} x={x(Number(i))} y={H - 4} textAnchor={i === 13 ? "end" : "middle"} fontSize="9.5" fill="#3c424c">{l}</text>
-          ))}
-          <path d={`${line} L${x(POINTS.length - 1)},${B} L${x(0)},${B} Z`} fill="url(#snapshot-area)" />
-          <path d={line} fill="none" stroke="#137a46" strokeWidth="2" strokeLinejoin="round" />
-          {POINTS.map((k, i) => <circle key={i} cx={x(i)} cy={y(k)} r="2.6" fill="#fff" stroke="#137a46" strokeWidth="1.6" />)}
-        </svg>
-        <div className="shrink-0 text-center">
-          <p className="font-heading text-sm font-bold text-navy">PKR</p>
-          <p className="font-heading text-2xl font-extrabold text-navy">125,000</p>
-          <span className="mt-1 inline-flex items-center gap-0.5 rounded-full bg-[#dff3e7] px-2.5 py-0.5 text-sm font-semibold text-[#14894a]">
-            <ArrowUpwardIcon size={15} /> +8%
-          </span>
-        </div>
-      </div>
     </section>
   );
 }

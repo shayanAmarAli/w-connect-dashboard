@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { EarningsOverview, KpiRow, RecentTransactions, RequestWithdrawal } from "@/components/dashboard/earnings";
+import { KpiRow, RecentTransactions, RequestWithdrawal } from "@/components/dashboard/earnings";
+import { EarningsOverview } from "@/components/dashboard/earnings-charts";
 import { NeedHelpCard, PageBanner } from "@/components/dashboard/ui";
 import { PaidIcon } from "@/components/icons";
 

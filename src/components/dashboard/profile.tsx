@@ -76,7 +76,7 @@ function PersonalInformation() {
   const required = <span aria-hidden className="text-[#d93636]"> *</span>;
   return (
     <Card icon={<PersonIcon size={26} />} title="Personal Information">
-      <form onReset={() => setBio(BIO)} className="grid gap-6 px-5 pt-1 pb-5 md:grid-cols-[190px_1fr]">
+      <form onSubmit={(e) => e.preventDefault()} onReset={() => setBio(BIO)} className="grid gap-6 px-5 pt-1 pb-5 md:grid-cols-[190px_1fr]">
         <p className="-mt-2 text-sm text-body md:col-span-2">Keep your basic information up to date.</p>
         <div className="flex flex-col items-center gap-3">
           <Avatar name="Ayesha Khan" photo="/images/people/ayesha-khan.webp" size={180} />

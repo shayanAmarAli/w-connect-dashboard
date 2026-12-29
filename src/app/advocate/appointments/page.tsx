@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AppointmentList } from "@/components/dashboard/appointment-list";
-import { AppointmentStats, MySchedule, RecentActivity } from "@/components/dashboard/appointments";
+import { AppointmentStats, RecentActivity } from "@/components/dashboard/appointments";
+import { MySchedule } from "@/components/dashboard/my-schedule";
 import { APPOINTMENTS } from "@/components/dashboard/appointments-data";
 import { NeedHelpCard, PageBanner, QuickActions } from "@/components/dashboard/ui";
 import { BarChartIcon, CalendarMonthIcon, ChatIcon, ScheduleIcon } from "@/components/icons";

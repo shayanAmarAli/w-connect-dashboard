@@ -7,8 +7,6 @@ import {
   ChatIcon,
   CheckIcon,
   CheckCircleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   CloseIcon,
   DescriptionIcon,
   FolderIcon,
@@ -69,47 +67,6 @@ export function RecentActivity() {
           </li>
         ))}
       </ul>
-    </Card>
-  );
-}
-
-// December 2025 month view. Days with a confirmed appointment are Booked, days with an unanswered request are Pending.
-// shortcut: fixed to the sample month and the arrows are not wired; drive it from the appointments API with month state.
-export function MySchedule() {
-  const booked = new Set(APPOINTMENTS.filter((a) => a.status === "Confirmed").map((a) => Number(a.date.slice(8))));
-  const pending = new Set(APPOINTMENTS.filter((a) => a.status === "Pending").map((a) => Number(a.date.slice(8))));
-  const firstWeekday = new Date(Date.UTC(2025, 11, 1)).getUTCDay(); // 0 = Sunday
-  const cells: (number | null)[] = [...Array(firstWeekday).fill(null), ...Array.from({ length: 31 }, (_, i) => i + 1)];
-  while (cells.length % 7) cells.push(null);
-
-  return (
-    <Card icon={<CalendarMonthIcon size={26} />} title="My Schedule" action={<Link href="/advocate/calendar" className="inline-flex items-center gap-1.5 font-heading text-sm font-bold text-brand hover:underline">View Full Calendar <ArrowForwardIcon size={18} /></Link>}>
-      <div className="px-5 pt-2 pb-4">
-        <div className="flex items-center justify-between">
-          <button type="button" aria-label="Previous month" className="rounded-full p-1 text-ink hover:bg-mint"><ChevronLeftIcon size={22} /></button>
-          <p className="font-heading text-lg font-bold text-navy">December 2025</p>
-          <button type="button" aria-label="Next month" className="rounded-full p-1 text-ink hover:bg-mint"><ChevronRightIcon size={22} /></button>
-        </div>
-        <div className="mt-3 grid grid-cols-7 gap-y-1.5 text-center text-sm">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <span key={d} className="pb-1 font-medium text-ink">{d}</span>)}
-          {cells.map((day, i) => (
-            <span key={i} className="flex justify-center">
-              {day && (
-                <span
-                  className={`flex size-9 items-center justify-center rounded-full ${booked.has(day) ? "bg-brand font-bold text-white" : pending.has(day) ? "bg-[#cfeedd] font-bold text-brand" : "text-ink"}`}
-                  aria-label={booked.has(day) ? `December ${day}, booked` : pending.has(day) ? `December ${day}, pending request` : undefined}
-                >
-                  {day}
-                </span>
-              )}
-            </span>
-          ))}
-        </div>
-        <p className="mt-3 flex justify-center gap-5 text-[13px] text-ink">
-          <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-brand" /> Booked</span>
-          <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-[#cfeedd]" /> Pending</span>
-        </p>
-      </div>
     </Card>
   );
 }

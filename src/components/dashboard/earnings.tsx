@@ -2,10 +2,8 @@ import Link from "next/link";
 import {
   AccountBalanceWalletIcon,
   ArrowForwardIcon,
-  BarChartIcon,
   CalendarMonthIcon,
   CheckCircleIcon,
-  ExpandMoreIcon,
   GavelIcon,
   InfoIcon,
   PaymentsIcon,
@@ -38,75 +36,6 @@ export function KpiRow() {
         </Link>
       </StatCard>
     </div>
-  );
-}
-
-// shortcut: the period tabs are not wired (only "This Month" sample data exists); connect them with the earnings API.
-const PERIODS = ["This Month", "Last 3 Months", "Last 6 Months"];
-const POINTS: [day: number, thousands: number][] = [[1, 16], [4, 30], [7, 44], [11, 47], [14, 45], [17, 59], [20, 78], [25, 80], [31, 88]];
-
-export function EarningsOverview() {
-  const tooltipDay = 20;
-  const W = 700, H = 230, L = 50, R = 672, T = 16, B = 196;
-  const x = (day: number) => L + ((day - 1) / 30) * (R - L);
-  const y = (k: number) => B - (k / 100) * (B - T);
-  const pts = POINTS.map(([d, k]) => [x(d), y(k)] as const);
-  const line = pts.map(([px, py], i) => `${i ? "L" : "M"}${px},${py}`).join(" ");
-  const [tx, ty] = pts[6];
-
-  return (
-    <Card
-      icon={<BarChartIcon size={26} />}
-      title="Earnings Overview"
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex max-w-full overflow-x-auto rounded-full bg-[#eef6f1] p-0.5 text-[13px] whitespace-nowrap">
-            {PERIODS.map((p, i) => (
-              <button key={p} type="button" aria-pressed={i === 0} className={`rounded-full px-3 py-1.5 font-medium ${i === 0 ? "bg-brand text-white" : "text-ink hover:text-brand"}`}>
-                {p}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-ink">
-            1 Year <ExpandMoreIcon size={16} />
-          </button>
-        </div>
-      }
-    >
-      <div className="px-4 pt-3 pb-4">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Earnings this month, rising from PKR 16,000 on Dec 1 to PKR 88,000 on Dec 31" className="h-auto w-full">
-          <defs>
-            <linearGradient id="earnings-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="#1a8a57" stopOpacity="0.28" />
-              <stop offset="1" stopColor="#1a8a57" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-          {[0, 25, 50, 75, 100].map((k) => (
-            <g key={k}>
-              <line x1={L} x2={R} y1={y(k)} y2={y(k)} stroke="#e8efeb" />
-              <text x={L - 10} y={y(k) + 4} textAnchor="end" fontSize="13" fill="#3c424c">{k}k</text>
-            </g>
-          ))}
-          {[1, 7, 14, 21, 31].map((d) => (
-            <g key={d}>
-              <line x1={x(d)} x2={x(d)} y1={T} y2={B} stroke="#eef3f0" />
-              <text x={x(d)} y={H - 8} textAnchor="middle" fontSize="13" fill="#3c424c">Dec {d}</text>
-            </g>
-          ))}
-          <path d={`${line} L${pts[pts.length - 1][0]},${B} L${pts[0][0]},${B} Z`} fill="url(#earnings-area)" />
-          <path d={line} fill="none" stroke="#137a46" strokeWidth="2.5" strokeLinejoin="round" />
-          <line x1={tx} x2={tx} y1={ty} y2={B} stroke="#137a46" strokeDasharray="4 4" />
-          {pts.map(([px, py], i) => (
-            <circle key={i} cx={px} cy={py} r={i === 6 ? 6 : 4.5} fill={i === 6 ? "#137a46" : "#fff"} stroke="#137a46" strokeWidth="2.5" />
-          ))}
-          <g transform={`translate(${tx - 58},${ty - 62})`}>
-            <rect width="116" height="46" rx="8" fill="#fff" stroke="#dfe7e2" />
-            <text x="58" y="19" textAnchor="middle" fontSize="12.5" fill="#1a1d24">Dec {tooltipDay}</text>
-            <text x="58" y="37" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#1a1d24">PKR 78,000</text>
-          </g>
-        </svg>
-      </div>
-    </Card>
   );
 }
 

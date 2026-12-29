@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { EarningsSnapshot, ProfileCard, RecentCases, StatRow, UpcomingAppointments } from "@/components/dashboard/home";
+import { EarningsSnapshot } from "@/components/dashboard/earnings-charts";
+import { ProfileCard, RecentCases, StatRow, UpcomingAppointments } from "@/components/dashboard/home";
 import { PageBanner, QuickActions } from "@/components/dashboard/ui";
 import { CalendarMonthIcon, ChatIcon, DescriptionIcon, ScheduleIcon } from "@/components/icons";
 
