@@ -320,7 +320,7 @@ export function PaymentReceipt({ p }: { p: Payment }) {
         <span aria-hidden className="absolute -top-16 -left-16 size-32 rotate-45 bg-linear-to-b from-[#1d7a55] to-brand" />
         <span aria-hidden className="absolute -right-20 -bottom-20 size-40 rotate-45 bg-mint-strong" />
         <div className="relative">
-          <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={186} height={60} className="mx-auto h-auto w-[170px]" />
+          <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={186} height={60} sizes="186px" className="mx-auto h-auto w-[170px]" />
           <h2 className="mt-3 text-center font-heading text-2xl font-extrabold text-navy">Payment Receipt</h2>
           <p className="text-center text-sm text-ink">Transaction Details</p>
           <hr className="my-4 border-line" />

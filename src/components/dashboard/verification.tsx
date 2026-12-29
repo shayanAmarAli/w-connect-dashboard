@@ -61,7 +61,7 @@ export function KycDetails() {
     <Card icon={<PersonIcon size={26} />} title="Your KYC Details" action={<button type="button" className={linkButton}>Edit Details <ArrowForwardIcon size={18} /></button>}>
       <div className="grid grid-cols-1 gap-5 px-5 pt-2 pb-5 md:grid-cols-[1fr_auto]">
         <div className="flex flex-wrap items-center gap-5">
-          <Image src="/images/people/ayesha-khan.webp" alt="" width={150} height={150} className="size-[150px] shrink-0 rounded-2xl object-cover" />
+          <Image src="/images/people/ayesha-khan.webp" alt="" width={150} height={150} sizes="150px" className="size-[150px] shrink-0 rounded-2xl object-cover" />
           <div className="min-w-0 space-y-1.5 text-[15px] text-ink">
             <p className="flex items-center gap-1.5 font-heading text-2xl font-bold text-navy">
               Ayesha Khan <VerifiedIcon size={24} className="text-[#14894a]" />

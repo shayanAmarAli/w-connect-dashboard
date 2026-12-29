@@ -36,7 +36,7 @@ export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge }
         alt=""
         width={1493}
         height={373}
-        sizes="60vw"
+        sizes="(min-width: 1280px) 60vw, 100vw"
         preload
         className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-[58%] object-cover object-right [mask-image:linear-gradient(to_right,transparent,black_35%)] md:block"
       />
@@ -84,7 +84,7 @@ export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge }
 
 // Person photo, or initials on mint when there is no photo yet.
 export function Avatar({ name, photo, size }: { name: string; photo?: string; size: number }) {
-  if (photo) return <Image src={photo} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
+  if (photo) return <Image src={photo} alt="" width={size} height={size} sizes={`${size}px`} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
   const initials = name.split(" ").map((w) => w[0]).slice(0, 2).join("");
   return (
     <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full bg-mint-strong font-heading text-sm font-bold text-brand" style={{ width: size, height: size }}>

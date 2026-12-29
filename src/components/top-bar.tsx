@@ -31,7 +31,7 @@ export function TopBar({ account }: { account: Account }) {
       <div className="relative flex h-[68px] items-center justify-between gap-4 px-5 lg:px-8">
         <div className="flex items-center gap-6">
           <a href={SITE} aria-label="WakeelConnect home" className="shrink-0">
-            <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={155} height={50} preload className="h-auto w-[132px] sm:w-[155px]" />
+            <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={155} height={50} sizes="155px" preload className="h-auto w-[132px] sm:w-[155px]" />
           </a>
           <span aria-hidden className="hidden h-9 w-px bg-line xl:block" />
           <nav aria-label="Website" className="hidden items-center gap-5 xl:flex">
@@ -70,7 +70,7 @@ export function TopBar({ account }: { account: Account }) {
           <span aria-hidden className="hidden h-9 w-px bg-line sm:block" />
           {/* The mockup's chevron implies an account menu, which isn't designed yet; for now this links to the profile. */}
           <Link href={account.profileHref} className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 hover:bg-mint xl:mr-14">
-            <Image src={account.photo} alt="" width={40} height={40} className="size-10 rounded-full object-cover" />
+            <Image src={account.photo} alt="" width={40} height={40} sizes="40px" className="size-10 rounded-full object-cover" />
             <span className="hidden leading-tight sm:block">
               <span className="flex items-center gap-0.5 font-heading text-sm font-bold text-ink">
                 {account.name} <ExpandMoreIcon size={16} />

@@ -336,7 +336,7 @@ export function DocumentPage({ d }: { d: CaseDocument }) {
       <span aria-hidden className="absolute -top-16 -right-16 size-40 rotate-45 bg-linear-to-b from-[#1d7a55] to-brand" />
       <span aria-hidden className="absolute -bottom-20 -left-20 size-40 rotate-45 bg-mint-strong" />
       <div className="relative">
-        <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={186} height={60} className="h-auto w-[150px] sm:w-[186px]" />
+        <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={186} height={60} sizes="186px" className="h-auto w-[150px] sm:w-[186px]" />
         <hr className="my-4 border-t-2 border-brand" />
         <h3 className="text-center font-heading text-2xl font-extrabold text-navy">{d.name.replace(/\.[^.]+$/, "")}</h3>
         {c && (

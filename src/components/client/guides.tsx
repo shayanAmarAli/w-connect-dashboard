@@ -64,7 +64,7 @@ export function GuideBrowser() {
               {/* The same thumbnail as the website article; the topic icon shows on mint while it loads. */}
               <div className="relative flex h-36 items-center justify-center bg-linear-to-br from-[#f1f8f4] to-mint-strong text-brand">
                 {TOPIC_ICONS[g.topic](64)}
-                <Image src={g.thumb} alt="" fill sizes="(min-width: 1536px) 300px, (min-width: 640px) 45vw, 100vw" className="object-cover" />
+                <Image src={g.thumb} alt="" fill sizes="(min-width: 1536px) 33vw, (min-width: 640px) 45vw, 100vw" className="object-cover" />
                 <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg border border-brand/20 bg-mint px-2.5 py-1 text-[13px] font-semibold text-navy [&_svg]:text-brand">
                   {TOPIC_ICONS[g.topic](16)} {g.topic}
                 </span>
