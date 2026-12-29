@@ -50,11 +50,13 @@ export function ClientNotificationCenter({ children }: { children?: React.ReactN
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("all");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(CLIENT_NOTIFICATIONS[0]?.id ?? null);
+  const [allRead, setAllRead] = useState(false);
 
-  const rows = CLIENT_NOTIFICATIONS.filter((n) => tab === "all" || n.tab === tab);
+  const all = allRead ? CLIENT_NOTIFICATIONS.map((n) => ({ ...n, unread: false })) : CLIENT_NOTIFICATIONS;
+  const rows = all.filter((n) => tab === "all" || n.tab === tab);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const selected = CLIENT_NOTIFICATIONS.find((n) => n.id === selectedId);
+  const selected = all.find((n) => n.id === selectedId);
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_420px]">
@@ -80,8 +82,8 @@ export function ClientNotificationCenter({ children }: { children?: React.ReactN
               );
             })}
           </div>
-          {/* shortcut: read state is sample data; wire Mark All as Read to the notifications API. */}
-          <button type="button" className="ml-auto inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-brand hover:underline">
+          {/* shortcut: Mark All as Read only changes this page (it resets on reload); persist it with the notifications API. */}
+          <button type="button" onClick={() => setAllRead(true)} disabled={!all.some((n) => n.unread)} className="ml-auto inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline">
             <CheckIcon size={18} /> Mark All as Read
           </button>
         </div>

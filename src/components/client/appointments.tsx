@@ -28,8 +28,8 @@ import { SITE } from "../site-url";
 import { CANCELLED, NEXT_APPOINTMENT, PAST, UPCOMING, modeLabel } from "./appointments-data";
 import { type Advocate, type ClientAppointment, findAdvocate, findBrief } from "./client-data";
 
-// My Appointments (screen 15) and Consultations (16). Tabs work in the browser; call controls, uploads, downloads and
-// the appointment menu need a backend and render as in the mockups.
+// My Appointments (screen 15) and Consultations (16). Tabs and the Mute / Turn Off toggles work in the browser; End
+// Call, uploads, downloads and the appointment menu need a backend and carry data-pending.
 
 const outlinePill = "inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold whitespace-nowrap text-brand hover:bg-mint";
 
@@ -247,9 +247,11 @@ export function BookConsultationCard({ title, text }: { title: string; text: str
 // ——— Consultations (16) ———
 
 // The upcoming confirmed appointment; it is not live yet, so the card says "Next Consultation" rather than faking a call.
-// shortcut: the timer is static and Mute / Turn Off / End Call do nothing; drive them from the video session once calls
-// are wired.
+// shortcut: the timer is static, Mute / Turn Off only toggle in the page and End Call carries data-pending; drive them
+// from the video session once calls are wired.
 export function NextConsultation() {
+  const [muted, setMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
   const a = NEXT_APPOINTMENT;
   const adv = a && findAdvocate(a.advocateId);
   if (!a || !adv) {
@@ -262,6 +264,11 @@ export function NextConsultation() {
   }
   const brief = a.briefId ? findBrief(a.briefId) : undefined;
   const control = "flex flex-col items-center gap-1 text-[13px] text-ink";
+  const toggle = "relative flex size-12 items-center justify-center rounded-full";
+  const toggleOn = "bg-mint text-brand hover:bg-mint-strong";
+  const toggleOff = "bg-[#fdecea] text-[#d93636] hover:bg-[#fbd9d5]";
+  // No mic-off / camera-off glyphs in the icon set, so the "off" state draws a slash over the icon.
+  const slash = <span aria-hidden className="absolute h-0.5 w-8 rotate-45 rounded-full bg-current" />;
   return (
     <section className="rounded-2xl border border-line bg-white p-5 shadow-soft">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -278,13 +285,13 @@ export function NextConsultation() {
           </p>
           <p className="text-[14px] text-body">Consultation Time</p>
           <div className="mt-3 flex gap-5">
-            <button type="button" className={control}>
-              <span className="flex size-12 items-center justify-center rounded-full bg-mint text-brand hover:bg-mint-strong"><MicIcon size={24} /></span>
-              Mute
+            <button type="button" onClick={() => setMuted(!muted)} className={control}>
+              <span className={`${toggle} ${muted ? toggleOff : toggleOn}`}><MicIcon size={24} />{muted && slash}</span>
+              {muted ? "Unmute" : "Mute"}
             </button>
-            <button type="button" className={control}>
-              <span className="flex size-12 items-center justify-center rounded-full bg-mint text-brand hover:bg-mint-strong"><VideocamIcon size={24} /></span>
-              Turn Off
+            <button type="button" onClick={() => setCameraOff(!cameraOff)} className={control}>
+              <span className={`${toggle} ${cameraOff ? toggleOff : toggleOn}`}><VideocamIcon size={24} />{cameraOff && slash}</span>
+              {cameraOff ? "Turn On" : "Turn Off"}
             </button>
             <button type="button" data-pending="Ending calls" className={control}>
               <span className="flex size-12 items-center justify-center rounded-full bg-[#e53935] text-white hover:bg-[#c62828]"><CallIcon size={24} className="rotate-[135deg]" /></span>

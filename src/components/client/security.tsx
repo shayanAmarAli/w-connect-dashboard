@@ -110,7 +110,6 @@ function PasswordField({ id, label, autoComplete }: { id: string; label: string;
       <button
         type="button"
         aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
-        aria-pressed={shown}
         onClick={() => setShown(!shown)}
         className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-body hover:text-brand"
       >

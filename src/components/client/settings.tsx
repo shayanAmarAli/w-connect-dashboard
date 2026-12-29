@@ -121,8 +121,8 @@ function IconField({ icon, children }: { icon: React.ReactNode; children: React.
 function PersonalInfo() {
   const u = CLIENT_USER;
   return (
-    // Cancel is a native reset: it puts every field back to its saved value.
-    <form className="px-5 pt-1 pb-5">
+    // Cancel is a native reset: it puts every field back to its saved value. preventDefault keeps Enter from reloading.
+    <form onSubmit={(e) => e.preventDefault()} className="px-5 pt-1 pb-5">
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <Label htmlFor="profile-name" required>Full Name</Label>

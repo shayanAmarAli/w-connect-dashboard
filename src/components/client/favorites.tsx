@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarMonthIcon, ChatIcon, FavoriteIcon, LocationOnIcon, SearchIcon, StarIcon, VerifiedIcon, VerifiedUserIcon } from "../icons";
 import { SITE } from "../site-url";
 import { Chip } from "../dashboard/ui";
@@ -15,14 +15,24 @@ const FAVORITES = FAVORITE_ADVOCATE_IDS.map(findAdvocate).filter((a): a is Advoc
 
 export function FavoriteAdvocates() {
   const [query, setQuery] = useState("");
+  // shortcut: removals live only in this page (they reset on reload); save them with the favourites API.
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [lastRemoved, setLastRemoved] = useState<Advocate | null>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  // The removed card's button is gone, so keyboard focus moves to Undo instead of falling back to the page.
+  useEffect(() => {
+    if (lastRemoved) undoRef.current?.focus();
+  }, [lastRemoved]);
+
+  const saved = FAVORITES.filter((a) => !removed.includes(a.id));
   const q = query.trim().toLowerCase();
-  const rows = FAVORITES.filter((a) => !q || [a.name, a.area, a.city, ...a.tags].join(" ").toLowerCase().includes(q));
+  const rows = saved.filter((a) => !q || [a.name, a.area, a.city, ...a.tags].join(" ").toLowerCase().includes(q));
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-mint px-4 py-2 font-heading text-[15px] font-bold text-navy">
-          <FavoriteIcon size={20} className="text-brand" /> {FAVORITES.length} Saved Advocates
+          <FavoriteIcon size={20} className="text-brand" /> {saved.length} Saved Advocates
         </span>
         <label className="flex w-full min-w-0 items-center rounded-full border border-line bg-white px-4 py-2 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 sm:w-[360px]">
           <span className="sr-only">Search your favorite advocates</span>
@@ -31,17 +41,43 @@ export function FavoriteAdvocates() {
         </label>
       </div>
 
+      <p role="status" className="text-sm text-ink empty:hidden">
+        {lastRemoved && (
+          <>
+            Removed {lastRemoved.name} from favorites.{" "}
+            <button
+              ref={undoRef}
+              type="button"
+              onClick={() => {
+                setRemoved((ids) => ids.filter((id) => id !== lastRemoved.id));
+                setLastRemoved(null);
+              }}
+              className="font-semibold text-brand hover:underline"
+            >
+              Undo
+            </button>
+          </>
+        )}
+      </p>
+
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-line bg-white px-5 py-10 text-center text-sm text-muted shadow-soft">No saved advocates match your search.</p>
+        <p className="rounded-2xl border border-line bg-white px-5 py-10 text-center text-sm text-muted shadow-soft">{saved.length === 0 ? "You have no saved advocates." : "No saved advocates match your search."}</p>
       ) : (
         <ul className="flex flex-col gap-4">
           {rows.map((a) => (
             <li key={a.id} className="grid gap-4 rounded-2xl border border-line bg-white p-4 shadow-soft md:grid-cols-[1fr_auto] 2xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto] 2xl:items-center">
               <div className="flex min-w-0 gap-4">
                 <div className="relative shrink-0">
-                  <Image src={a.photo} alt="" width={112} height={112} className="size-24 rounded-xl object-cover sm:size-28" />
-                  {/* shortcut: removing a favourite needs the favourites API; wire the heart to it. */}
-                  <button type="button" aria-label={`Remove ${a.name} from favorites`} className="absolute -top-2 -right-2 flex size-8 items-center justify-center rounded-full border-2 border-white bg-brand text-white hover:bg-brand-deep">
+                  <Image src={a.photo} alt="" width={112} height={112} sizes="112px" className="size-24 rounded-xl object-cover sm:size-28" />
+                  <button
+                    type="button"
+                    aria-label={`Remove ${a.name} from favorites`}
+                    onClick={() => {
+                      setRemoved((ids) => [...ids, a.id]);
+                      setLastRemoved(a);
+                    }}
+                    className="absolute -top-2 -right-2 flex size-8 items-center justify-center rounded-full border-2 border-white bg-brand text-white hover:bg-brand-deep"
+                  >
                     <FavoriteIcon size={16} />
                   </button>
                 </div>
