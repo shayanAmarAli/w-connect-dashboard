@@ -253,6 +253,9 @@ export function CaseDetails({ c }: { c: Case }) {
             <p className="hidden text-[13px] text-body @min-[760px]:block">Updated: {c.lastUpdate}</p>
           </div>
         </div>
+        <p className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-[13px] text-body @min-[760px]:hidden">
+          <ScheduleIcon size={18} className="shrink-0 text-brand" /> Last Updated: {c.lastUpdate}
+        </p>
       </section>
 
       <div role="group" aria-label="Case sections" className="flex flex-wrap gap-2">
@@ -296,8 +299,12 @@ export function CaseDetails({ c }: { c: Case }) {
             </div>
           </Card>
           <CaseTimeline c={c} action={<button type="button" onClick={() => setTab("timeline")} className={linkButton}>View Full Timeline <ArrowForwardIcon size={18} /></button>} />
-          <Card icon={<DescriptionIcon size={26} />} title="Related Documents" action={<button type="button" onClick={() => setTab("documents")} className={linkButton}>View All <ArrowForwardIcon size={18} /></button>}>
+          {/* View All sits in the header from sm; on phones it is a full-width footer row instead. */}
+          <Card icon={<DescriptionIcon size={26} />} title="Related Documents" action={<button type="button" onClick={() => setTab("documents")} className={`${linkButton} max-sm:hidden`}>View All <ArrowForwardIcon size={18} /></button>}>
             <DocumentRows docs={docs.slice(0, 2)} />
+            <button type="button" onClick={() => setTab("documents")} className="flex w-full items-center justify-between border-t border-line px-5 py-4 font-heading text-sm font-bold text-brand hover:underline sm:hidden">
+              View All <ArrowForwardIcon size={18} />
+            </button>
           </Card>
         </>
       )}
@@ -334,26 +341,31 @@ function CaseTimeline({ c, action }: { c: Case; action?: React.ReactNode }) {
 
 // shortcut: download and delete have no backend yet (data-pending shows a notice); wire them to the documents API (delete needs a confirm step).
 function DocumentRows({ docs }: { docs: CaseDocument[] }) {
-  // Narrow card (container query): round icon buttons beside the name; their labels stay for screen readers and show as a
-  // tooltip. From 400px the labelled buttons return.
-  const outline = "inline-flex size-9 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-line font-heading text-sm font-bold text-navy hover:border-brand @min-[400px]:size-auto @min-[400px]:px-4 @min-[400px]:py-1.5";
+  // Narrow card (container query): the file takes the full first line, then Preview and Download as labelled pills and
+  // Delete as a round icon (its label stays for screen readers and shows as a tooltip). From 400px: the name on the left
+  // and all three labelled buttons beside it.
+  // Under 300px (320px phones) the pills tighten (13px text, 16px icons, less padding) so all three fit on one row with
+  // room to spare.
+  const pill = "inline-flex items-center justify-center rounded-full border-[1.5px] border-line font-heading font-bold whitespace-nowrap text-navy hover:border-brand";
+  const outline = `${pill} gap-1 px-1.5 py-1.5 text-[13px] [&_svg]:size-4 @min-[300px]:gap-1.5 @min-[300px]:[&_svg]:size-[18px] @min-[300px]:px-3.5 @min-[300px]:text-sm @min-[400px]:px-4`;
+  const deleteButton = `${pill} size-9 gap-1.5 text-sm hover:border-[#d93636] @min-[400px]:size-auto @min-[400px]:px-4 @min-[400px]:py-1.5`;
   const label = "sr-only @min-[400px]:not-sr-only";
   if (docs.length === 0) return <p className="px-5 pt-1 pb-5 text-sm text-muted">No documents uploaded for this case yet.</p>;
   return (
     <ul className="@container px-5 pb-2">
       {docs.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-3 last:border-0">
-          <span className="flex min-w-0 flex-1 items-center gap-3 @min-[400px]:min-w-[200px]">
+          <span className="flex min-w-0 basis-full items-center gap-3 @min-[400px]:min-w-[200px] @min-[400px]:flex-1 @min-[400px]:basis-auto">
             <DocIcon kind={d.kind} size={34} />
             <span className="min-w-0">
               <span className="block truncate text-[15px] font-medium text-navy">{d.name}</span>
               <span className="block text-[13px] text-body">{formatSize(d.sizeKb)} • {d.uploaded.split(" · ")[0]}</span>
             </span>
           </span>
-          <span className="flex flex-wrap gap-2">
-            <Link href={`/advocate/documents/${d.id}`} title="Preview" className={outline}><VisibilityIcon size={18} className="text-brand" /> <span className={label}>Preview</span></Link>
-            <button type="button" data-pending="Downloads" title="Download" className={outline}><DownloadIcon size={18} className="text-brand" /> <span className={label}>Download</span></button>
-            <button type="button" data-pending="Deleting files" title="Delete" className={`${outline} hover:border-[#d93636]`}><DeleteIcon size={18} className="text-[#d93636]" /> <span className={label}>Delete</span></button>
+          <span className="flex flex-wrap gap-1.5 @min-[300px]:gap-2">
+            <Link href={`/advocate/documents/${d.id}`} className={outline}><VisibilityIcon size={18} className="text-brand" /> Preview</Link>
+            <button type="button" data-pending="Downloads" className={outline}><DownloadIcon size={18} className="text-brand" /> Download</button>
+            <button type="button" data-pending="Deleting files" title="Delete" className={deleteButton}><DeleteIcon size={18} className="text-[#d93636]" /> <span className={label}>Delete</span></button>
           </span>
         </li>
       ))}
