@@ -52,9 +52,9 @@ export function Select({ label, value, onChange, options, icon, disabled }: { la
   );
 }
 
-function Switch({ label, showLabel, checked, onChange }: { label: string; showLabel?: boolean; checked: boolean; onChange: (on: boolean) => void }) {
+function Switch({ label, showLabel, checked, onChange, className = "" }: { label: string; showLabel?: boolean; checked: boolean; onChange: (on: boolean) => void; className?: string }) {
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2.5">
+    <label className={`inline-flex cursor-pointer items-center gap-2.5 ${className}`}>
       <span className={showLabel ? "text-[13px] font-medium text-ink" : "sr-only"}>{label}</span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
       <span
@@ -129,32 +129,35 @@ export function AvailabilityEditor() {
   return (
     <>
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_420px]">
-        <Card icon={<CalendarMonthIcon size={26} />} title="Weekly Schedule" action={<Switch label="Set Weekly Availability" showLabel checked={weekly} onChange={setWeekly} />}>
+        <Card icon={<CalendarMonthIcon size={26} />} title="Weekly Schedule" action={<Switch label="Set Weekly Availability" showLabel checked={weekly} onChange={setWeekly} className="w-full justify-between sm:w-auto" />}>
           <fieldset disabled={!weekly} className="px-5 pb-3 disabled:opacity-60">
             <legend className="sr-only">Working hours by day</legend>
             <div className="@container">
+              {/* Container queries on the card's width (it shares the row with the calendar on xl):
+                  - narrow: name + switch, then start | end, then the break on its own row;
+                  - from 560px: name + switch, then start | end | break in one row;
+                  - from 780px: one line, name | switch | start | end | break.
+                  A day that is off shows "Unavailable" instead of the dropdowns. */}
               {days.map((d, i) => (
-                <div key={d.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-2.5 last:border-0">
-                  <span className="w-28 font-heading text-[17px] font-semibold text-navy">{d.name}</span>
-                  <Switch label={`Available on ${d.name}`} checked={d.on} onChange={(on) => update(i, { on })} />
-                  <div className="grid w-full grid-cols-2 gap-2 @2xl:w-auto @2xl:min-w-0 @2xl:flex-1 @2xl:grid-cols-[1fr_1fr_1.6fr]">
-                    {d.on ? (
-                      <>
-                        <Select label={`${d.name} start time`} value={d.start} onChange={(start) => update(i, { start })} options={HOURS} />
-                        <Select label={`${d.name} end time`} value={d.end} onChange={(end) => update(i, { end })} options={HOURS} />
-                        <span className="col-span-2 @2xl:col-span-1">
-                          <Select label={`${d.name} break`} value={d.brk} onChange={(brk) => update(i, { brk })} icon={<PauseCircleIcon size={20} />} options={BREAKS.map((b) => ({ value: b, label: b === "No break" ? b : `Break: ${b}` }))} />
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="col-span-2 flex h-10 items-center rounded-lg border border-line bg-[#f2f5f3] px-3 text-[13px] text-body">Closed</span>
-                        <span className="col-span-2 @2xl:col-span-1"><Select label={`${d.name} break`} value="—" options={["—"]} disabled /></span>
-                      </>
-                    )}
-                  </div>
+                <div key={d.name} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2.5 border-b border-line py-3 last:border-0 @min-[780px]:grid-cols-[7rem_auto_1fr]">
+                  <span className="font-heading text-[17px] font-semibold text-navy">{d.name}</span>
+                  <span className="flex items-center gap-3">
+                    {!d.on && <span className="text-[13px] text-body @min-[780px]:hidden">Unavailable</span>}
+                    <Switch label={`Available on ${d.name}`} checked={d.on} onChange={(on) => update(i, { on })} />
+                  </span>
+                  {d.on ? (
+                    <div className="col-span-2 grid grid-cols-2 gap-2 @min-[560px]:grid-cols-[1fr_1fr_1.6fr] @min-[780px]:col-span-1">
+                      <Select label={`${d.name} start time`} value={d.start} onChange={(start) => update(i, { start })} options={HOURS} />
+                      <Select label={`${d.name} end time`} value={d.end} onChange={(end) => update(i, { end })} options={HOURS} />
+                      <span className="col-span-2 @min-[560px]:col-span-1">
+                        <Select label={`${d.name} break`} value={d.brk} onChange={(brk) => update(i, { brk })} icon={<PauseCircleIcon size={20} />} options={BREAKS.map((b) => ({ value: b, label: b === "No break" ? b : `Break: ${b}` }))} />
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="hidden text-[13px] text-body @min-[780px]:block">Unavailable</span>
+                  )}
                   {d.on && HOURS.indexOf(d.end) <= HOURS.indexOf(d.start) && (
-                    <p className="w-full text-[13px] font-medium text-[#c62828]">{d.name}: the end time must be after the start time.</p>
+                    <p className="col-span-full text-[13px] font-medium text-[#c62828]">{d.name}: the end time must be after the start time.</p>
                   )}
                 </div>
               ))}
