@@ -62,7 +62,7 @@ function Row({ a }: { a: Appointment }) {
   const d = dateParts(a.date);
   const href = `/advocate/appointments/${a.id}`;
   return (
-    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-1 py-3 last:border-0">
+    <li className="@container flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-1 py-3 last:border-0">
       <span className="flex w-[68px] shrink-0 flex-col items-center rounded-xl bg-[#eef7f1] py-2 leading-tight text-navy">
         <span className="text-sm font-semibold">{d.month}</span>
         <span className="font-heading text-2xl font-extrabold">{d.day}</span>
@@ -77,7 +77,8 @@ function Row({ a }: { a: Appointment }) {
         </span>
       </span>
       <StatusChip status={a.status} />
-      <span className="flex w-full flex-col gap-2 sm:w-[150px]">
+      {/* Narrow card (container query): the buttons take their own row, side by side. Wide card: a column on the right. */}
+      <span className="flex w-full gap-2 *:flex-1 *:whitespace-nowrap @min-[640px]:w-[150px] @min-[640px]:flex-col">
         {a.status === "Confirmed" && a.mode === "Video Call" && (
           <Link href={href} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <VideocamIcon size={18} /> Join Meeting

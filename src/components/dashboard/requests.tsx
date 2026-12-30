@@ -41,7 +41,7 @@ export function RequestList({ requests }: { requests: Appointment[] }) {
           {requests.map((a) => {
             const d = dateParts(a.date);
             return (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-1 py-3 last:border-0">
+              <li key={a.id} className="@container flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-1 py-3 last:border-0">
                 <span className="flex w-[68px] shrink-0 flex-col items-center rounded-xl bg-[#eef7f1] py-2 leading-tight text-navy">
                   <span className="text-sm font-semibold">{d.month}</span>
                   <span className="font-heading text-2xl font-extrabold">{d.day}</span>
@@ -57,8 +57,9 @@ export function RequestList({ requests }: { requests: Appointment[] }) {
                   </span>
                 </span>
                 <StatusChip status={a.status} />
-                <span className="flex w-full flex-col gap-2 sm:w-[150px]">
-                  <Link href={`/advocate/requests/${a.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+                {/* Full width when the card is too narrow for one row (container query); the label never wraps. */}
+                <span className="flex w-full flex-col gap-2 @min-[640px]:w-auto">
+                  <Link href={`/advocate/requests/${a.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
                     <VisibilityIcon size={18} /> Review Request
                   </Link>
                 </span>

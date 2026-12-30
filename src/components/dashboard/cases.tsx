@@ -325,13 +325,16 @@ function CaseTimeline({ c, action }: { c: Case; action?: React.ReactNode }) {
 
 // shortcut: download and delete have no backend yet (data-pending shows a notice); wire them to the documents API (delete needs a confirm step).
 function DocumentRows({ docs }: { docs: CaseDocument[] }) {
-  const outline = "inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-line px-4 py-1.5 font-heading text-sm font-bold text-navy hover:border-brand";
+  // Narrow card (container query): round icon buttons beside the name; their labels stay for screen readers and show as a
+  // tooltip. From 400px the labelled buttons return.
+  const outline = "inline-flex size-9 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-line font-heading text-sm font-bold text-navy hover:border-brand @min-[400px]:size-auto @min-[400px]:px-4 @min-[400px]:py-1.5";
+  const label = "sr-only @min-[400px]:not-sr-only";
   if (docs.length === 0) return <p className="px-5 pt-1 pb-5 text-sm text-muted">No documents uploaded for this case yet.</p>;
   return (
-    <ul className="px-5 pb-2">
+    <ul className="@container px-5 pb-2">
       {docs.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-3 last:border-0">
-          <span className="flex min-w-[200px] flex-1 items-center gap-3">
+          <span className="flex min-w-0 flex-1 items-center gap-3 @min-[400px]:min-w-[200px]">
             <DocIcon kind={d.kind} size={34} />
             <span className="min-w-0">
               <span className="block truncate text-[15px] font-medium text-navy">{d.name}</span>
@@ -339,9 +342,9 @@ function DocumentRows({ docs }: { docs: CaseDocument[] }) {
             </span>
           </span>
           <span className="flex flex-wrap gap-2">
-            <Link href={`/advocate/documents/${d.id}`} className={outline}><VisibilityIcon size={18} className="text-brand" /> Preview</Link>
-            <button type="button" data-pending="Downloads" className={outline}><DownloadIcon size={18} className="text-brand" /> Download</button>
-            <button type="button" data-pending="Deleting files" className={`${outline} hover:border-[#d93636]`}><DeleteIcon size={18} className="text-[#d93636]" /> Delete</button>
+            <Link href={`/advocate/documents/${d.id}`} title="Preview" className={outline}><VisibilityIcon size={18} className="text-brand" /> <span className={label}>Preview</span></Link>
+            <button type="button" data-pending="Downloads" title="Download" className={outline}><DownloadIcon size={18} className="text-brand" /> <span className={label}>Download</span></button>
+            <button type="button" data-pending="Deleting files" title="Delete" className={`${outline} hover:border-[#d93636]`}><DeleteIcon size={18} className="text-[#d93636]" /> <span className={label}>Delete</span></button>
           </span>
         </li>
       ))}
@@ -416,16 +419,20 @@ export function CaseClientCard({ client }: { client: Client }) {
 
 // shortcut: add update, upload and schedule hearing have no backend yet (data-pending shows a notice); wire them to the cases API.
 export function CaseActions({ c }: { c: Case }) {
-  const outline = "flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand py-2.5 font-heading text-[15px] font-bold text-navy hover:bg-mint";
+  const outline = "flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-[15px] font-bold whitespace-nowrap text-navy hover:bg-mint";
   return (
     <Card icon={<BoltIcon size={26} />} title="Case Actions">
-      <div className="flex flex-col gap-3 px-5 pt-2 pb-5">
-        <button type="button" data-pending="Case updates" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
-          <SendIcon size={20} className="-rotate-[25deg]" /> Add Case Update
-        </button>
-        <button type="button" data-pending="Uploads" className={outline}><UploadIcon size={20} className="text-brand" /> Upload Documents</button>
-        <button type="button" data-pending="Scheduling hearings" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Schedule Next Hearing</button>
-        <Link href={messageHref(c.clientId)} className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
+      {/* One column in the narrow side card, a 2 x 2 grid from 500px and one row from 1000px (container query), so the buttons
+          never stretch into long bars. */}
+      <div className="@container px-5 pt-2 pb-5">
+        <div className="grid grid-cols-1 gap-3 @min-[500px]:grid-cols-2 @min-[1000px]:grid-cols-4">
+          <button type="button" data-pending="Case updates" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 font-heading text-[15px] font-bold whitespace-nowrap text-white hover:bg-brand-deep">
+            <SendIcon size={20} className="-rotate-[25deg]" /> Add Case Update
+          </button>
+          <button type="button" data-pending="Uploads" className={outline}><UploadIcon size={20} className="text-brand" /> Upload Documents</button>
+          <button type="button" data-pending="Scheduling hearings" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Schedule Next Hearing</button>
+          <Link href={messageHref(c.clientId)} className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
+        </div>
       </div>
     </Card>
   );
