@@ -26,3 +26,16 @@ body {
   background: #fff;
   color: var(--color-ink);
 }
+
+/* Native dropdowns: the browser's own arrow hugs the right border and ignores padding, so hide it and draw the same
+   chevron the custom dropdowns use (ExpandMoreIcon, ink colour) 12px in from the edge, with room so text never runs
+   under it. Unlayered on purpose so it beats px-* utilities. Selects that draw their own icon carry appearance-none and
+   are left alone. */
+select:not(.appearance-none):not([multiple]) {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%231a1d24'%3E%3Cpath d='M480-362q-8 0-15-2.5t-13-8.5L268-557q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-373q-6 6-13 8.5t-15 2.5Z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1.25rem;
+}
