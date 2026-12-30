@@ -19,7 +19,9 @@ import {
   LocationOnIcon,
   NotificationsIcon,
   PersonIcon,
+  ScheduleIcon,
   StarIcon,
+  TodayIcon,
   VideocamIcon,
 } from "../icons";
 import { dateParts, findAppointment } from "./appointments-data";
@@ -190,14 +192,27 @@ function NotificationDetails({ n, onBack }: { n?: Notification; onBack: () => vo
                 <h4 className="flex items-center gap-2 bg-[#f1f8f4] px-4 py-2.5 font-heading font-bold text-navy">
                   <CalendarMonthIcon size={22} className="text-brand" /> Appointment Details
                 </h4>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 px-4 py-3 text-[15px] text-ink">
-                  <dt>Date &amp; Time:</dt>
-                  <dd>{dateParts(a.date).long} • {a.start} (PKT)</dd>
-                  <dt>Consultation Type:</dt>
-                  <dd className="flex items-center gap-2">{a.mode === "Video Call" ? <VideocamIcon size={20} className="text-brand" /> : <LocationOnIcon size={20} className="text-brand" />} {a.mode}</dd>
-                  <dt>Client Name:</dt>
-                  <dd className="flex items-center gap-2"><PersonIcon size={20} className="text-brand" /> {a.client.name}</dd>
-                </dl>
+                {/* One column on phones, two from a 380px panel (container query: the panel sits beside the list on large screens). Each
+                    column is at least as wide as its text, so a value like "04:00 PM (PKT)" never wraps in the narrow side panel. */}
+                <div className="@container">
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-4 px-4 py-4 @min-[380px]:grid-cols-[repeat(2,minmax(max-content,1fr))]">
+                    {[
+                      { label: "Date", value: dateParts(a.date).long, icon: <TodayIcon size={20} /> },
+                      { label: "Time", value: `${a.start} (PKT)`, icon: <ScheduleIcon size={20} /> },
+                      { label: "Consultation Type", value: a.mode, icon: a.mode === "Video Call" ? <VideocamIcon size={20} /> : <LocationOnIcon size={20} /> },
+                      { label: "Client Name", value: a.client.name, icon: <PersonIcon size={20} /> },
+                    ].map((d) => (
+                      <div key={d.label} className="relative flex min-h-10 flex-col justify-center pl-13">
+                        {/* The icon sits inside the <dt> so the <dl> stays valid (a group div may hold only dt/dd). */}
+                        <dt className="text-sm text-body">
+                          <span aria-hidden className="absolute top-1/2 left-0 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-[#e3f0e8] text-brand">{d.icon}</span>
+                          {d.label}
+                        </dt>
+                        <dd className="font-semibold text-navy">{d.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               </div>
 
               <div className="overflow-hidden rounded-xl border border-line">
@@ -205,16 +220,20 @@ function NotificationDetails({ n, onBack }: { n?: Notification; onBack: () => vo
                   <BoltIcon size={22} className="text-brand" /> Quick Actions
                 </h4>
                 {/* shortcut: Accept/Decline have no backend (data-pending shows a notice); wire them to the appointments API with a confirm step. */}
-                <div className="flex flex-wrap gap-2 p-3">
-                  <button type="button" data-pending="Accepting requests" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
-                    <CheckIcon size={18} /> Accept Request
-                  </button>
-                  <button type="button" data-pending="Declining requests" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#d93636] px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-[#c62828] hover:bg-[#fdeaea]">
-                    <CloseIcon size={18} /> Decline Request
-                  </button>
-                  <Link href={`/advocate/requests/${a.id}`} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-navy hover:bg-mint">
-                    <CalendarMonthIcon size={18} className="text-brand" /> View Details
-                  </Link>
+                {/* Narrow panel (container query): Accept on its own row, then Decline and Details side by side with short labels.
+                    From 500px all three sit in one row with their full labels. */}
+                <div className="@container">
+                  <div className="grid grid-cols-2 gap-2 p-3 @min-[500px]:grid-cols-3">
+                    <button type="button" data-pending="Accepting requests" className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep @min-[500px]:col-span-1">
+                      <CheckIcon size={18} /> Accept Request
+                    </button>
+                    <button type="button" data-pending="Declining requests" className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#d93636] px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-[#c62828] hover:bg-[#fdeaea]">
+                      <CloseIcon size={18} /> <span>Decline<span className="hidden @min-[500px]:inline"> Request</span></span>
+                    </button>
+                    <Link href={`/advocate/requests/${a.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-navy hover:bg-mint">
+                      <CalendarMonthIcon size={18} className="text-brand" /> <span><span className="hidden @min-[500px]:inline">View </span>Details</span>
+                    </Link>
+                  </div>
                 </div>
               </div>
 
