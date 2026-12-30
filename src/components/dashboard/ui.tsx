@@ -40,17 +40,18 @@ export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge }
         preload
         className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-[58%] object-cover object-right [mask-image:linear-gradient(to_right,transparent,black_35%)] md:block"
       />
-      {/* Continues the top bar's corner swoosh (top-bar.tsx: 72px wide where they meet), as the website's hero does;
-          starts 2px under the bar so fractional scaling can't open a seam. */}
-      <svg aria-hidden viewBox="0 0 140 200" preserveAspectRatio="none" className="pointer-events-none absolute -top-0.5 right-0 bottom-0 hidden w-[140px] xl:block">
+      {/* Right-edge crescent from the mockups: the photo ends in a ")" curve with a pale mint band along it and green filling
+          the top-right and bottom-right corners outside it. It stretches with the banner's height; it starts 2px under the
+          top bar (whose rounded corner it continues) so fractional scaling can't open a seam. */}
+      <svg aria-hidden viewBox="0 0 260 200" preserveAspectRatio="none" className="pointer-events-none absolute -top-0.5 right-0 bottom-0 hidden w-[260px] md:block">
         <defs>
-          <linearGradient id="swoosh-banner" gradientUnits="userSpaceOnUse" x1="68" x2="140" y1="0" y2="0">
-            <stop offset="0" stopColor="#1d7a55" />
-            <stop offset="1" stopColor="#02533c" />
+          <linearGradient id="swoosh-banner" gradientUnits="userSpaceOnUse" x1="70" x2="260" y1="0" y2="0">
+            <stop offset="0" stopColor="#5fae86" />
+            <stop offset="1" stopColor="#2f8a62" />
           </linearGradient>
         </defs>
-        <path d="M0,0 H140 V200 C130,140 20,66 0,0 Z" fill="#dbeee3" fillOpacity="0.85" />
-        <path d="M68,0 H140 V200 C136,143 68,73 68,0 Z" fill="url(#swoosh-banner)" />
+        <path d="M30,0 C160,0 226,50 226,100 C226,150 160,200 50,200 H260 V0 Z" fill="#d9efe3" fillOpacity="0.75" />
+        <path d="M70,0 C190,0 244,50 244,100 C244,150 190,200 90,200 H260 V0 Z" fill="url(#swoosh-banner)" />
       </svg>
       <div className="relative px-5 pt-3 pb-10 lg:px-8">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-ink">
@@ -76,7 +77,7 @@ export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge }
             <p className="mt-1 text-[15px] text-ink sm:text-base">{subtitle}</p>
           </div>
         </div>
-        {badge && <div className="mt-3 sm:absolute sm:right-5 sm:bottom-8 sm:mt-0 lg:right-8 xl:right-40">{badge}</div>}
+        {badge && <div className="mt-3 sm:absolute sm:right-5 sm:bottom-8 sm:mt-0 md:right-56">{badge}</div>}
       </div>
     </section>
   );

@@ -18,15 +18,16 @@ type Account = { name: string; role: string; photo: string; notifications: numbe
 export function TopBar({ account }: { account: Account }) {
   return (
     <header className="relative z-20 bg-white">
-      {/* Top of the green swoosh that continues down the page banner's right edge (dashboard/ui.tsx). */}
-      <svg aria-hidden viewBox="0 0 72 68" preserveAspectRatio="none" className="pointer-events-none absolute top-0 right-0 hidden h-full w-[72px] xl:block">
+      {/* The bar's rounded bottom-right corner with green behind it, running into the page banner's right-edge crescent
+          (dashboard/ui.tsx), as in the mockups. */}
+      <svg aria-hidden viewBox="0 0 120 68" preserveAspectRatio="none" className="pointer-events-none absolute top-0 right-0 hidden h-full w-[120px] xl:block">
         <defs>
-          <linearGradient id="swoosh-header" gradientUnits="userSpaceOnUse" x1="0" x2="72" y1="0" y2="0">
-            <stop offset="0" stopColor="#1d7a55" />
-            <stop offset="1" stopColor="#02533c" />
+          <linearGradient id="swoosh-header" gradientUnits="userSpaceOnUse" x1="0" x2="120" y1="0" y2="0">
+            <stop offset="0" stopColor="#4a9e74" />
+            <stop offset="1" stopColor="#2f8a62" />
           </linearGradient>
         </defs>
-        <path d="M52,0 H72 V68 H0 C0,36 30,8 52,0 Z" fill="url(#swoosh-header)" />
+        <path d="M0,68 C66,68 120,30.4 120,0 V68 Z" fill="url(#swoosh-header)" />
       </svg>
       <div className="relative flex h-[68px] items-center justify-between gap-4 px-5 lg:px-8">
         <div className="flex items-center gap-6">
