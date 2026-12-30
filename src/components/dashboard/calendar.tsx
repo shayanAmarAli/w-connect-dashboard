@@ -130,7 +130,7 @@ function MonthGrid({ month, selected, onSelect }: { month: number; selected: str
         {WEEKDAYS.map((d) => <span key={d} className="py-2.5">{d}</span>)}
       </div>
       <div className="grid grid-cols-7">
-        {monthCells(month).map((c) => {
+        {monthCells(month).map((c, i) => {
           const cell = "min-h-16 border-t border-r border-line p-1 text-center nth-[7n]:border-r-0 md:min-h-[92px] md:p-1.5";
           if (!c.inMonth) return <span key={c.iso} aria-hidden className={`${cell} pt-2 text-muted/60 md:pt-2.5`}>{c.day}</span>;
           const ev = eventsOn(c.iso);
@@ -149,8 +149,15 @@ function MonthGrid({ month, selected, onSelect }: { month: number; selected: str
               <span className="flex flex-wrap justify-center gap-1 md:hidden">{ev.map((e) => <Dot key={e.id} kind={e.kind} />)}</span>
               <span className="hidden w-full flex-col gap-1 md:flex">
                 {ev.slice(0, 2).map((e) => (
-                  <span key={e.id} className={`flex items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[12px] font-medium ${KIND[e.kind].chip}`}>
-                    <Dot kind={e.kind} /> <span className="truncate">{e.kind === "personal" ? e.title : KIND[e.kind].label}</span>
+                  <span key={e.id} className={`group/chip relative flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ${KIND[e.kind].chip}`}>
+                    <Dot kind={e.kind} /> <span className="min-w-0 truncate">{e.kind === "personal" ? e.title : KIND[e.kind].label}</span>
+                    {/* Full text on hover. It opens towards the middle of the grid (rightwards from Sun–Tue, leftwards from
+                        Thu–Sat, centred on Wed) and wraps at 220px, so the card's rounded edge never clips it. Visual only: the
+                        cell's aria-label already names the day and its events. */}
+                    <span aria-hidden className={`pointer-events-none absolute bottom-full z-20 mb-1.5 hidden w-max max-w-[220px] rounded-lg bg-navy px-2.5 py-1.5 text-left text-[12px] font-medium text-white shadow-card group-hover/chip:block ${i % 7 < 3 ? "left-0" : i % 7 > 3 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
+                      {e.label}
+                      {e.start && ` · ${e.start}`}
+                    </span>
                   </span>
                 ))}
                 {ev.length > 2 && <span className="text-[12px]">+{ev.length - 2} more</span>}
