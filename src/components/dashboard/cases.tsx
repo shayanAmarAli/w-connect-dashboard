@@ -231,18 +231,27 @@ export function CaseDetails({ c }: { c: Case }) {
 
   return (
     <>
-      <section className="flex flex-wrap items-center gap-5 rounded-2xl border border-line bg-white p-4 shadow-soft">
-        <div className="rounded-xl bg-mint px-5 py-3">
-          <p className="text-sm text-ink">Case ID</p>
-          <p className="font-heading text-2xl font-extrabold text-navy">{c.ref}</p>
-        </div>
-        <div className="min-w-[200px] flex-1">
-          <h2 className="font-heading text-xl font-bold text-navy">{c.title}</h2>
-          <p className="mt-0.5 text-[15px] text-ink">{c.type} · {c.court}</p>
-        </div>
-        <div className="flex flex-col items-start gap-1.5 sm:items-end">
-          <CaseStatusChip status={c.status} />
-          <p className="text-[13px] text-body">Last Updated: {c.lastUpdate}</p>
+      {/* Case summary, by the card's own width (container query):
+          - small: the status sits in the Case ID box, the title below it, then a "Last Updated" footer;
+          - from 560px: Case ID box | title | status in one row, footer below;
+          - from 760px: one row, with the status and "Updated" date stacked on the right and no footer. */}
+      <section className="@container rounded-2xl border border-line bg-white p-4 shadow-soft">
+        <div className="flex flex-col gap-4 @min-[560px]:flex-row @min-[560px]:items-center @min-[560px]:gap-5">
+          <div className="rounded-xl bg-mint px-5 py-3 @min-[560px]:shrink-0">
+            <p className="flex items-center justify-between gap-3 text-sm text-ink">
+              Case ID
+              <span className="@min-[560px]:hidden"><CaseStatusChip status={c.status} /></span>
+            </p>
+            <p className="font-heading text-2xl font-extrabold text-navy">{c.ref}</p>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-heading text-xl font-bold text-navy">{c.title}</h2>
+            <p className="mt-0.5 text-[15px] text-ink">{c.type} · {c.court}</p>
+          </div>
+          <div className="hidden shrink-0 flex-col items-end gap-1.5 @min-[560px]:flex">
+            <CaseStatusChip status={c.status} />
+            <p className="hidden text-[13px] text-body @min-[760px]:block">Updated: {c.lastUpdate}</p>
+          </div>
         </div>
       </section>
 
