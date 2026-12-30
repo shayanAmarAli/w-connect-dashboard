@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -19,7 +20,7 @@ import {
   VerifiedUserIcon,
   WorkIcon,
 } from "../icons";
-import { Avatar, Card, Chip } from "./ui";
+import { Card, Chip } from "./ui";
 import { VERIFIED_DOCUMENTS } from "./verification";
 
 // My Profile (screen 32). Tabs and the bio counter run in the browser; nothing is saved yet. Bar Council number and stats
@@ -71,53 +72,72 @@ const PRACTICE_AREAS = ["Family Law", "Property Law", "Civil Law", "Consumer Rig
 
 // shortcut: Change Photo and Save Changes have no backend (data-pending shows a notice); wire them to the profile API.
 // Reset restores the form natively (onReset puts back the controlled bio); the form never submits.
+// Layout by screen size, with the card's width as a guard (it is about as wide at md as at lg, and narrower on xl where
+// it shares the row):
+// - small: a large centred photo with Change Photo, then the fields stacked, then Reset / Save;
+// - md: a photo row (88px photo, name, Change Photo on the right), Full Name | Phone, Email, Bio with its counter beside
+//   the label, and Reset / Save in a footer;
+// - lg with a card of 640px or more: a left column with the photo, name and Change Photo beside the same fields.
 function PersonalInformation() {
   const [bio, setBio] = useState(BIO);
   const required = <span aria-hidden className="text-[#d93636]"> *</span>;
   return (
-    <Card icon={<PersonIcon size={26} />} title="Personal Information">
-      <form onSubmit={(e) => e.preventDefault()} onReset={() => setBio(BIO)} className="grid gap-6 px-5 pt-1 pb-5 md:grid-cols-[190px_1fr]">
-        <p className="-mt-2 text-sm text-body md:col-span-2">Keep your basic information up to date.</p>
-        <div className="flex flex-col items-center gap-3">
-          <Avatar name="Ayesha Khan" photo="/images/people/ayesha-khan.webp" size={180} />
-          <button type="button" data-pending="Photo uploads" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
-            <ImageIcon size={18} /> Change Photo
-          </button>
+    <Card icon={<PersonIcon size={26} />} title="Personal Information" subtitle={<span className="hidden md:block">Keep your basic information up to date.</span>}>
+      <form onSubmit={(e) => e.preventDefault()} onReset={() => setBio(BIO)} className="@container">
+        <div className="grid gap-6 px-5 pt-1 pb-3.5 md:gap-5 md:pt-5 md:pb-5 lg:@min-[640px]:grid-cols-[220px_1fr] lg:@min-[640px]:gap-0 lg:@min-[640px]:p-0">
+          <p className="-mt-2 text-sm text-body md:hidden">Keep your basic information up to date.</p>
+          <div className="flex flex-col items-center gap-3 md:flex-row md:gap-4 lg:@min-[640px]:flex-col lg:@min-[640px]:justify-center lg:@min-[640px]:border-r lg:@min-[640px]:border-line lg:@min-[640px]:p-6">
+            <Image src="/images/people/ayesha-khan.webp" alt="" width={180} height={180} sizes="180px" className="size-[180px] shrink-0 rounded-full object-cover md:size-[88px] lg:@min-[640px]:size-[150px]" />
+            <div className="hidden min-w-0 md:block md:flex-1 lg:@min-[640px]:flex-none lg:@min-[640px]:text-center">
+              <p className="font-heading text-lg font-bold text-navy">Ayesha Khan</p>
+              <p className="text-sm text-body lg:@min-[640px]:hidden">Profile photo</p>
+            </div>
+            <button type="button" data-pending="Photo uploads" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold whitespace-nowrap text-brand hover:bg-mint md:rounded-xl md:px-5 md:py-2.5">
+              <ImageIcon size={18} /> Change Photo
+            </button>
+          </div>
+          <div className="grid min-w-0 gap-3.5 md:grid-cols-2 md:gap-x-5 lg:@min-[640px]:p-6">
+            <div>
+              <label htmlFor="full-name" className={fieldLabel}>Full Name{required}</label>
+              <div className="relative">
+                <PersonIcon size={20} className="pointer-events-none absolute top-1/2 left-3.5 hidden -translate-y-1/2 text-brand md:block" />
+                <input id="full-name" name="name" required defaultValue="Ayesha Khan" autoComplete="name" className={`${input} md:pl-11`} />
+              </div>
+            </div>
+            <div className="md:col-span-2">
+              <label htmlFor="email" className={fieldLabel}>Email Address{required}</label>
+              <div className="relative">
+                <MailIcon size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-brand" />
+                <input id="email" name="email" type="email" required defaultValue="ayesha.khan@wakeelconnect.pk" autoComplete="email" className={`${input} pl-11`} />
+              </div>
+            </div>
+            {/* Phone follows Email in the DOM (the small order) but sits beside Full Name from medium. */}
+            <div className="md:col-start-2 md:row-start-1">
+              <label htmlFor="phone" className={fieldLabel}>Phone Number{required}</label>
+              <div className="relative">
+                <CallIcon size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-brand" />
+                <input id="phone" name="phone" type="tel" required defaultValue="+92 300 1234567" autoComplete="tel" className={`${input} pl-11`} />
+              </div>
+            </div>
+            <div className="md:col-span-2">
+              <div className="mb-1 flex items-baseline justify-between gap-3">
+                <label htmlFor="bio" className="block font-heading text-[15px] font-bold text-navy">Bio / About Me</label>
+                <span aria-hidden className="hidden text-[13px] text-body md:inline">{bio.length} / {BIO_MAX}</span>
+              </div>
+              <div className="relative">
+                <textarea id="bio" name="bio" rows={3} maxLength={BIO_MAX} value={bio} onChange={(e) => setBio(e.target.value)} aria-describedby="bio-count" className={`${input} resize-y pb-6 md:pb-2.5`} />
+                <span id="bio-count" className="absolute right-3 bottom-2.5 text-[13px] text-body md:hidden">{bio.length} / {BIO_MAX}</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <div>
-            <label htmlFor="full-name" className={fieldLabel}>Full Name{required}</label>
-            <input id="full-name" name="name" required defaultValue="Ayesha Khan" autoComplete="name" className={input} />
-          </div>
-          <div>
-            <label htmlFor="email" className={fieldLabel}>Email Address{required}</label>
-            <div className="relative">
-              <MailIcon size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-brand" />
-              <input id="email" name="email" type="email" required defaultValue="ayesha.khan@wakeelconnect.pk" autoComplete="email" className={`${input} pl-11`} />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="phone" className={fieldLabel}>Phone Number{required}</label>
-            <div className="relative">
-              <CallIcon size={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-brand" />
-              <input id="phone" name="phone" type="tel" required defaultValue="+92 300 1234567" autoComplete="tel" className={`${input} pl-11`} />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="bio" className={fieldLabel}>Bio / About Me</label>
-            <div className="relative">
-              <textarea id="bio" name="bio" rows={3} maxLength={BIO_MAX} value={bio} onChange={(e) => setBio(e.target.value)} aria-describedby="bio-count" className={`${input} resize-y pb-6`} />
-              <span id="bio-count" className="absolute right-3 bottom-2.5 text-[13px] text-body">{bio.length} / {BIO_MAX}</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-end gap-3">
-            <button type="reset" className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-brand px-5 py-2.5 font-heading text-sm font-bold text-brand hover:bg-mint">
-              <RefreshIcon size={18} /> Reset
-            </button>
-            <button type="button" data-pending="Saving changes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
-              <SaveIcon size={18} /> Save Changes
-            </button>
-          </div>
+        <div className="flex flex-wrap justify-end gap-3 px-5 pb-5 md:border-t md:border-line md:py-4">
+          <button type="reset" className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-brand px-5 py-2.5 font-heading text-sm font-bold text-brand hover:bg-mint">
+            <RefreshIcon size={18} /> Reset
+          </button>
+          <button type="button" data-pending="Saving changes" className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+            <SaveIcon size={18} /> Save Changes
+          </button>
         </div>
       </form>
     </Card>

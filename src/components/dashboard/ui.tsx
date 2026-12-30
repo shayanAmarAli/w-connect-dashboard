@@ -148,14 +148,24 @@ export function StatusChip({ status }: { status: Status }) {
 }
 
 // Card shell used by every panel: mint header strip with icon, title and an optional action on the right.
-export function Card({ icon, title, action, children, className = "" }: { icon: React.ReactNode; title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Card({ icon, title, subtitle, action, children, className = "" }: { icon: React.ReactNode; title: string; subtitle?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <section className={`overflow-hidden rounded-2xl border border-line bg-white shadow-soft ${className}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 bg-linear-to-r from-[#f1f8f4] to-white px-5 py-3.5">
-        <h2 className="flex items-center gap-3 font-heading text-lg font-bold text-navy">
-          <span className="text-brand">{icon}</span>
-          {title}
-        </h2>
+        {subtitle ? (
+          <div className="flex items-center gap-3">
+            <span className="text-brand">{icon}</span>
+            <div>
+              <h2 className="font-heading text-lg font-bold text-navy">{title}</h2>
+              <div className="text-sm text-body">{subtitle}</div>
+            </div>
+          </div>
+        ) : (
+          <h2 className="flex items-center gap-3 font-heading text-lg font-bold text-navy">
+            <span className="text-brand">{icon}</span>
+            {title}
+          </h2>
+        )}
         {action}
       </header>
       {children}
