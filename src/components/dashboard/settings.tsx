@@ -57,6 +57,11 @@ export function Toggle({ children, className = "" }: { children: React.ReactNode
 const field = "w-full min-w-0 rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 const outline = "inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-2 font-heading text-sm font-bold whitespace-nowrap text-brand hover:bg-mint";
 const row = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-3 last:border-0";
+// Security and Notifications rows never wrap: icon, text and the control stay on one line and the text wraps instead.
+// In a narrow card (container query) the action is a round arrow button; from 480px it is the labelled pill.
+const listRow = "flex items-center gap-x-3 border-b border-line py-3 last:border-0";
+const arrowButton = "inline-flex size-12 shrink-0 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-brand font-heading text-sm font-bold whitespace-nowrap text-brand hover:bg-mint @min-[480px]:size-auto @min-[480px]:px-4 @min-[480px]:py-2";
+const arrowLabel = "sr-only @min-[480px]:not-sr-only";
 
 function RowText({ title, text }: { title: string; text: string }) {
   return (
@@ -114,20 +119,20 @@ export function AccountPreferences() {
 export function SecuritySettings() {
   return (
     <Card icon={<VerifiedUserIcon size={26} />} title="Security Settings">
-      <div className="px-5 pb-3">
-        <div className={row}>
-          <LockIcon size={24} className="text-brand" />
+      <div className="@container px-5 pb-3">
+        <div className={listRow}>
+          <LockIcon size={24} className="shrink-0 text-brand" />
           <RowText title="Change Password" text="Keep your account secure" />
-          <button type="button" data-pending="Password changes" className={outline}>Change Password <ArrowForwardIcon size={18} /></button>
+          <button type="button" data-pending="Password changes" title="Change Password" className={arrowButton}><span className={arrowLabel}>Change Password</span> <ArrowForwardIcon size={20} /></button>
         </div>
-        <Toggle className={row}>
-          <ShieldIcon size={24} className="text-brand" />
+        <Toggle className={listRow}>
+          <ShieldIcon size={24} className="shrink-0 text-brand" />
           <RowText title="Two-Factor Authentication" text="Add an extra layer of security" />
         </Toggle>
-        <div className={row}>
-          <HistoryIcon size={24} className="text-brand" />
+        <div className={listRow}>
+          <HistoryIcon size={24} className="shrink-0 text-brand" />
           <RowText title="Login Activity" text="View your recent logins" />
-          <button type="button" data-pending="Account activity" className={outline}>View Activity <ArrowForwardIcon size={18} /></button>
+          <button type="button" data-pending="Account activity" title="View Activity" className={arrowButton}><span className={arrowLabel}>View Activity</span> <ArrowForwardIcon size={20} /></button>
         </div>
       </div>
     </Card>
@@ -145,17 +150,20 @@ const QUICK_NOTIFICATIONS = [
 export function NotificationsCard() {
   return (
     <Card icon={<NotificationsIcon size={26} />} title="Notifications">
-      <div className="px-5">
-        {QUICK_NOTIFICATIONS.map((n) => (
-          <Toggle key={n.title} className={row}>
-            <span className="text-brand">{n.icon}</span>
-            <RowText title={n.title} text={n.text} />
-          </Toggle>
-        ))}
+      <div className="@container">
+        <div className="px-5">
+          {QUICK_NOTIFICATIONS.map((n) => (
+            <Toggle key={n.title} className={listRow}>
+              <span className="shrink-0 text-brand">{n.icon}</span>
+              <RowText title={n.title} text={n.text} />
+            </Toggle>
+          ))}
+        </div>
+        {/* Narrow card: a full-width footer row with the arrow on the right. From 480px: the inline link. */}
+        <Link href="/advocate/settings/notifications" className="flex items-center justify-between gap-1.5 border-t border-line px-5 py-4 font-heading text-sm font-bold text-brand hover:underline @min-[480px]:mx-5 @min-[480px]:mb-4 @min-[480px]:inline-flex @min-[480px]:justify-start @min-[480px]:border-0 @min-[480px]:p-0">
+          <span>Manage all <span className="hidden @min-[480px]:inline">notification </span>preferences</span> <ArrowForwardIcon size={18} />
+        </Link>
       </div>
-      <Link href="/advocate/settings/notifications" className="mx-5 mb-4 inline-flex items-center gap-1.5 font-heading text-sm font-bold text-brand hover:underline">
-        Manage all notification preferences <ArrowForwardIcon size={18} />
-      </Link>
     </Card>
   );
 }
