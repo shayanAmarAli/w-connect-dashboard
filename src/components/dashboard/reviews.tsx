@@ -1,13 +1,22 @@
-import Link from "next/link";
-import { ArrowForwardIcon, BarChartIcon, ChatIcon, CheckCircleIcon, StarIcon, ThumbUpIcon, VerifiedUserIcon, WorkspacePremiumIcon } from "../icons";
-import { RATING_COUNTS, REVIEWS } from "./reviews-data";
-import { findClient } from "./sample-data";
+import { BarChartIcon, ChatIcon, CheckCircleIcon, StarIcon, ThumbUpIcon, VerifiedUserIcon, WorkspacePremiumIcon } from "../icons";
+import { formatDate } from "@/lib/format";
+import type { MyReview } from "@/lib/api/reviews";
+import { ReviewReply } from "./review-reply";
 import { Avatar, Card, StatCard } from "./ui";
 
-// Reviews & Ratings (screen 39). The rating, total and satisfied share all come from RATING_COUNTS.
-const TOTAL = RATING_COUNTS.reduce((s, n) => s + n, 0);
-const AVERAGE = (RATING_COUNTS.reduce((s, n, i) => s + n * (5 - i), 0) / TOTAL).toFixed(1);
-const SATISFIED = Math.round(((RATING_COUNTS[0] + RATING_COUNTS[1]) / TOTAL) * 100);
+// Reviews & Ratings (screen 39), from GET /reviews/mine. Every figure is computed from that list, so they always agree.
+// The API doesn't share reviewers' names, so each review is headed by the matter it was about.
+
+function summary(reviews: MyReview[]) {
+  const counts = [5, 4, 3, 2, 1].map((stars) => reviews.filter((r) => Math.round(r.overall) === stars).length);
+  const total = reviews.length;
+  return {
+    counts,
+    total,
+    average: total ? (reviews.reduce((s, r) => s + r.overall, 0) / total).toFixed(1) : "–",
+    satisfied: total ? Math.round(((counts[0] + counts[1]) / total) * 100) : 0,
+  };
+}
 
 function Stars({ value, size = 20 }: { value: number; size?: number }) {
   return (
@@ -17,65 +26,72 @@ function Stars({ value, size = 20 }: { value: number; size?: number }) {
   );
 }
 
-export function ReviewStats() {
+export function ReviewStats({ reviews }: { reviews: MyReview[] }) {
+  const { total, average, satisfied } = summary(reviews);
+  const unanswered = reviews.filter((r) => !r.response).length;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-      <StatCard icon={<StarIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Overall Rating" value={AVERAGE}>
-        <Stars value={Number(AVERAGE)} size={18} />
+      <StatCard icon={<StarIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Overall Rating" value={average}>
+        {total > 0 && <Stars value={Number(average)} size={18} />}
       </StatCard>
-      <StatCard icon={<ChatIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Total Reviews" value={TOTAL} trend="+12%" />
-      <StatCard icon={<ThumbUpIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Satisfied Clients" value={`${SATISFIED}%`} />
-      <StatCard icon={<WorkspacePremiumIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Top Rated Advocate" value="#1" />
+      <StatCard icon={<ChatIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Total Reviews" value={total} />
+      <StatCard icon={<ThumbUpIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Satisfied Clients" value={`${satisfied}%`} />
+      {/* The mockup's "Top Rated Advocate #1" has no source; reviews still waiting for a reply do. */}
+      <StatCard icon={<WorkspacePremiumIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Awaiting Your Reply" value={unanswered} />
     </div>
   );
 }
 
-export function ClientReviews() {
+export function ClientReviews({ reviews }: { reviews: MyReview[] }) {
   return (
-    <Card
-      icon={<ChatIcon size={26} />}
-      title="Client Reviews"
-      action={
-        // shortcut: there are only four sample reviews, so this stays on the page; point it at a paged list with the reviews API.
-        <Link href="/advocate/reviews" className="inline-flex items-center gap-1.5 font-heading text-sm font-bold text-brand hover:underline">
-          View All Reviews <ArrowForwardIcon size={18} />
-        </Link>
-      }
-    >
-      <ul className="px-5 pb-2">
-        {REVIEWS.map((r) => {
-          const c = findClient(r.clientId);
-          if (!c) return null;
-          return (
-            <li key={r.clientId} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-4 last:border-0">
-              <Avatar name={c.name} photo={c.photo} size={72} />
-              <div className="min-w-0 flex-1 basis-52">
-                <p className="flex items-center gap-1.5 font-heading text-lg font-bold text-navy">
-                  {c.name} <CheckCircleIcon size={20} className="text-[#14894a]" />
-                </p>
-                <Stars value={r.rating} />
-                <p className="mt-1 text-[15px] text-ink">{r.text}</p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-2">
-                <span className="text-sm text-body">{r.date}</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f4ea] px-2.5 py-1 text-[13px] font-medium text-[#137a46]">
-                  <ThumbUpIcon size={15} /> Verified Client
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+    <Card icon={<ChatIcon size={26} />} title="Client Reviews">
+      {reviews.length === 0 ? (
+        <p className="px-5 py-10 text-center text-sm text-muted">No reviews yet. Clients can review you after a completed consultation or case.</p>
+      ) : (
+        <ul className="px-5 pb-2">
+          {reviews.map((r) => {
+            const heading = r.matter ?? "Consultation";
+            return (
+              <li key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-4 last:border-0">
+                <Avatar name={heading} size={72} />
+                <div className="min-w-0 flex-1 basis-52">
+                  <p className="font-heading text-lg font-bold text-navy">{heading}</p>
+                  <Stars value={r.overall} />
+                  {r.comment && <p className="mt-1 text-[15px] text-ink">{r.comment}</p>}
+                  {r.response ? (
+                    <div className="mt-3 rounded-xl bg-[#f1f8f4] px-4 py-3 text-[15px] text-ink">
+                      <p className="mb-0.5 flex items-center gap-1.5 font-heading text-sm font-bold text-navy">
+                        <CheckCircleIcon size={18} className="text-brand" /> Your reply
+                      </p>
+                      {r.response}
+                    </div>
+                  ) : (
+                    <ReviewReply id={r.id} />
+                  )}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-2">
+                  <span className="text-sm text-body">{formatDate(r.createdAt)}</span>
+                  {/* Reviews come only from completed engagements (GET /reviews/eligible), so every reviewer is a real client. */}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f4ea] px-2.5 py-1 text-[13px] font-medium text-[#137a46]">
+                    <ThumbUpIcon size={15} /> Verified Client
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Card>
   );
 }
 
-export function RatingBreakdown() {
+export function RatingBreakdown({ reviews }: { reviews: MyReview[] }) {
+  const { counts, total } = summary(reviews);
   return (
     <Card icon={<BarChartIcon size={26} />} title="Rating Breakdown">
       <ul className="space-y-3 px-5 pt-1 pb-5">
-        {RATING_COUNTS.map((n, i) => {
-          const pct = Math.round((n / TOTAL) * 100);
+        {counts.map((n, i) => {
+          const pct = total ? Math.round((n / total) * 100) : 0;
           const stars = 5 - i;
           return (
             <li key={stars} className="flex items-center gap-3 text-[15px] text-ink">
@@ -92,19 +108,25 @@ export function RatingBreakdown() {
   );
 }
 
-export function YourReputation() {
+export function YourReputation({ reviews }: { reviews: MyReview[] }) {
+  const { total, average } = summary(reviews);
   return (
     <section className="rounded-2xl border border-line bg-linear-to-br from-[#f4faf6] to-[#dff0e6] p-5 shadow-soft">
       <h2 className="flex items-center gap-3 font-heading text-lg font-bold text-navy">
         <WorkspacePremiumIcon size={30} className="text-brand" /> Your Reputation
       </h2>
-      <p className="mt-1 text-sm text-ink">Your professional reputation is excellent!</p>
-      <p className="mt-3 flex flex-wrap items-center gap-2">
-        <VerifiedUserIcon size={32} className="text-brand" />
-        <span className="font-heading text-2xl font-extrabold text-navy">{AVERAGE}/5</span>
-        <Stars value={Number(AVERAGE)} size={24} />
-      </p>
-      <p className="mt-1 text-sm text-body">Based on {TOTAL} client reviews</p>
+      {total === 0 ? (
+        <p className="mt-1 text-sm text-ink">Your rating appears once clients start reviewing you.</p>
+      ) : (
+        <>
+          <p className="mt-3 flex flex-wrap items-center gap-2">
+            <VerifiedUserIcon size={32} className="text-brand" />
+            <span className="font-heading text-2xl font-extrabold text-navy">{average}/5</span>
+            <Stars value={Number(average)} size={24} />
+          </p>
+          <p className="mt-1 text-sm text-body">Based on {total} client {total === 1 ? "review" : "reviews"}</p>
+        </>
+      )}
     </section>
   );
 }

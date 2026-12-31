@@ -4,17 +4,14 @@ import {
   ArrowForwardIcon,
   BoltIcon,
   CalendarMonthIcon,
-  CallIcon,
   ChatIcon,
   CheckCircleIcon,
   DateRangeIcon,
   DeleteIcon,
   DescriptionIcon,
   DownloadIcon,
-  EditIcon,
   HistoryIcon,
   InfoIcon,
-  LanguageIcon,
   LightbulbIcon,
   LockIcon,
   MailIcon,
@@ -32,13 +29,13 @@ import {
   WbSunnyIcon,
   WorkIcon,
 } from "../icons";
-import { UPCOMING, dateParts } from "./appointments-data";
-import { CONVERSATIONS } from "./messages-data";
-import { DOCUMENTS, findClient } from "./sample-data";
+import { timeAgo } from "@/lib/format";
+import { type AccountValues, AccountForm, ChangePasswordButton } from "./account-settings";
 import { Card, ViewAll } from "./ui";
 
-// Settings (screen 40) and Notification Preferences (52, a sub-page of Settings per design-variants B2). Toggles, selects
-// and the timing choice are native inputs, so they work without client JS; nothing is saved yet.
+// Settings (screen 40) and Notification Preferences (52, a sub-page of Settings per design-variants B2). The account
+// fields, verification email and password reset use the API (account-settings.tsx); the toggles, selects and timing
+// choice are native inputs with no backend to save to yet.
 
 // A native checkbox (role="switch") inside its label: the whole row is clickable and the row text is the switch's name.
 export function Toggle({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -54,7 +51,6 @@ export function Toggle({ children, className = "" }: { children: React.ReactNode
   );
 }
 
-const field = "w-full min-w-0 rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 const outline = "inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-2 font-heading text-sm font-bold whitespace-nowrap text-brand hover:bg-mint";
 const row = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-3 last:border-0";
 // Security and Notifications rows never wrap: icon, text and the control stay on one line and the text wraps instead.
@@ -72,58 +68,24 @@ function RowText({ title, text }: { title: string; text: string }) {
   );
 }
 
-// shortcut: account fields, timezone and language are not saved (no backend); add a save action when the profile API exists.
-const ACCOUNT = [
-  { id: "display-name", label: "Display Name", value: "Ayesha Khan", type: "text", icon: <PersonIcon size={22} /> },
-  { id: "account-email", label: "Email Address", value: "ayesha.khan@wakeelconnect.pk", type: "email", icon: <MailIcon size={22} /> },
-  { id: "account-phone", label: "Phone Number", value: "+92 300 1234567", type: "tel", icon: <CallIcon size={22} /> },
-];
-
-export function AccountPreferences() {
-  const label = "flex w-40 shrink-0 items-center gap-3 text-[15px] font-medium text-ink [&_svg]:text-brand";
+export function AccountPreferences({ account }: { account: AccountValues }) {
   return (
     <Card icon={<PersonIcon size={26} />} title="Account Preferences">
-      <div className="px-5 pb-3">
-        {ACCOUNT.map((f) => (
-          <div key={f.id} className={row}>
-            <label htmlFor={f.id} className={label}>{f.icon}{f.label}</label>
-            <input id={f.id} type={f.type} defaultValue={f.value} className={`${field} flex-1 basis-48`} />
-            {/* A second label for the field: the pencil focuses it, no script needed. */}
-            <label htmlFor={f.id} title={`Edit ${f.label.toLowerCase()}`} className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line text-brand hover:bg-mint">
-              <EditIcon size={18} />
-            </label>
-          </div>
-        ))}
-        <div className={row}>
-          <label htmlFor="account-timezone" className={label}><ScheduleIcon size={22} />Timezone</label>
-          <select id="account-timezone" defaultValue="Asia/Karachi" className={`${field} flex-1 basis-48`}>
-            <option value="Asia/Karachi">Pakistan (PKT) - UTC +5</option>
-            <option value="Asia/Dubai">Gulf (GST) - UTC +4</option>
-            <option value="Europe/London">United Kingdom (GMT) - UTC +0</option>
-          </select>
-        </div>
-        <div className={row}>
-          <label htmlFor="account-language" className={label}><LanguageIcon size={22} />Language</label>
-          <select id="account-language" defaultValue="en" className={`${field} flex-1 basis-48`}>
-            <option value="en">English</option>
-            <option value="ur">Urdu</option>
-          </select>
-        </div>
-      </div>
+      <AccountForm account={account} />
     </Card>
   );
 }
 
-// shortcut: Change Password and View Activity have no backend (data-pending shows a notice) and the 2FA switch is not
-// saved; wire them to the auth API.
+// shortcut: View Activity has no backend (data-pending shows a notice) and the 2FA switch is not saved; wire them when the
+// auth API offers them.
 export function SecuritySettings() {
   return (
     <Card icon={<VerifiedUserIcon size={26} />} title="Security Settings">
       <div className="@container px-5 pb-3">
-        <div className={listRow}>
+        <div className={`${listRow} flex-wrap`}>
           <LockIcon size={24} className="shrink-0 text-brand" />
-          <RowText title="Change Password" text="Keep your account secure" />
-          <button type="button" data-pending="Password changes" title="Change Password" className={arrowButton}><span className={arrowLabel}>Change Password</span> <ArrowForwardIcon size={20} /></button>
+          <RowText title="Change Password" text="We'll email you a secure link to set a new password" />
+          <ChangePasswordButton className={arrowButton} labelClass={arrowLabel} />
         </div>
         <Toggle className={listRow}>
           <ShieldIcon size={24} className="shrink-0 text-brand" />
@@ -307,43 +269,40 @@ export function NotificationTiming() {
   );
 }
 
-// Built from the shared sample data so it matches Appointments, Messages, Documents and Earnings. Relative times are sample.
-const request = UPCOMING.find((a) => a.status === "Pending");
-const lastMessage = CONVERSATIONS[0];
-const RECENT = [
-  ...(request ? [{
-    title: "New Consultation Request",
-    text: `${request.area} - ${dateParts(request.date).long} • ${request.start}`,
-    at: "2m ago", unread: true, icon: <CalendarMonthIcon size={24} />, tile: "bg-[#e1edff] text-[#2563c9]",
-  }] : []),
-  {
-    title: `New Message from ${findClient(lastMessage.clientId)?.name}`,
-    text: lastMessage.messages[lastMessage.messages.length - 1].text,
-    at: "1h ago", unread: true, icon: <ChatIcon size={24} />, tile: "bg-[#e2f3e9] text-brand",
-  },
-  { title: "Document Shared", text: `${DOCUMENTS[0].name} has been shared.`, at: "3h ago", unread: false, icon: <DescriptionIcon size={24} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
-  // The Dec 15 withdrawal is still Processing on Earnings, so it is not shown as sent.
-  { title: "Withdrawal Processing", text: "PKR 50,000 to HBL Bank is being processed.", at: "1d ago", unread: true, icon: <PaidIcon size={24} />, tile: "bg-[#e2f3e9] text-[#14894a]" },
-];
+// Recent Notifications: the newest few from GET /notifications (the page passes them in).
+const TILES: Record<string, { icon: React.ReactNode; tile: string }> = {
+  consultation: { icon: <CalendarMonthIcon size={24} />, tile: "bg-[#e1edff] text-[#2563c9]" },
+  reminder: { icon: <CalendarMonthIcon size={24} />, tile: "bg-[#e1edff] text-[#2563c9]" },
+  matter: { icon: <ChatIcon size={24} />, tile: "bg-[#e2f3e9] text-brand" },
+  payment: { icon: <PaidIcon size={24} />, tile: "bg-[#e2f3e9] text-[#14894a]" },
+  review: { icon: <StarIcon size={24} />, tile: "bg-[#fff4d6] text-[#b7791f]" },
+};
+const OTHER = { icon: <DescriptionIcon size={24} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" };
 
-export function RecentNotifications() {
+export type RecentNotification = { id: string; kind: string; title: string; body: string; read: boolean; createdAt: string };
+
+export function RecentNotifications({ notifications }: { notifications: RecentNotification[] }) {
   return (
     <Card icon={<NotificationsIcon size={26} />} title="Recent Notifications" action={<ViewAll href="/advocate/notifications" />}>
-      <ul className="px-5 pb-2">
-        {RECENT.map((n) => (
-          <li key={n.title} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
-            <span className={`flex size-12 shrink-0 items-center justify-center rounded-full ${n.tile}`}>{n.icon}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-heading text-[15px] font-bold text-navy">{n.title}</span>
-              <span className="block truncate text-[13px] text-body">{n.text}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-2 text-[13px] text-body">
-              {n.at}
-              <span className={`size-2 rounded-full ${n.unread ? "bg-[#2563c9]" : "bg-[#cfd8d3]"}`} />
-              {n.unread && <span className="sr-only">Unread</span>}
-            </span>
-          </li>
-        ))}
+      {notifications.length === 0 && <p className="px-5 pb-5 text-sm text-muted">No notifications yet.</p>}
+      <ul className="px-5 pb-2 empty:hidden">
+        {notifications.map((n) => {
+          const t = TILES[n.kind] ?? OTHER;
+          return (
+            <li key={n.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
+              <span className={`flex size-12 shrink-0 items-center justify-center rounded-full ${t.tile}`}>{t.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-heading text-[15px] font-bold text-navy">{n.title}</span>
+                <span className="block truncate text-[13px] text-body">{n.body}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2 text-[13px] text-body">
+                {timeAgo(n.createdAt)}
+                <span className={`size-2 rounded-full ${!n.read ? "bg-[#2563c9]" : "bg-[#cfd8d3]"}`} />
+                {!n.read && <span className="sr-only">Unread</span>}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );

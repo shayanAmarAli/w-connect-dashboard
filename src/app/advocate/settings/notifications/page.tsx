@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { NotificationCategories, NotificationChannels, NotificationTiming, QuickTips, RecentNotifications } from "@/components/dashboard/settings";
 import { NeedHelpCard, PageBanner } from "@/components/dashboard/ui";
 import { NotificationsIcon } from "@/components/icons";
+import { getNotifications } from "@/lib/api/notifications";
 
 export const metadata: Metadata = { title: "Notification Preferences — WakeelConnect" };
 
 // Notifications & Communication Preferences (screen 52), a sub-page of Settings (design-variants B2).
-export default function NotificationPreferencesPage() {
+export default async function NotificationPreferencesPage() {
+  const recent = (await getNotifications()).slice(0, 4);
   return (
     <>
       <PageBanner
@@ -24,7 +26,7 @@ export default function NotificationPreferencesPage() {
             <NotificationTiming />
           </div>
           <div className="flex flex-col gap-5">
-            <RecentNotifications />
+            <RecentNotifications notifications={recent} />
             <QuickTips />
             <NeedHelpCard />
           </div>

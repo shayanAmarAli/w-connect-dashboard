@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
   ArrowBackIcon,
   ArrowForwardIcon,
@@ -13,20 +13,30 @@ import {
   DescriptionIcon,
   ErrorIcon,
   InfoIcon,
-  LocationOnIcon,
   NotificationsIcon,
-  PersonIcon,
   ReceiptLongIcon,
   SettingsIcon,
-  VideocamIcon,
 } from "../icons";
-import { dateParts } from "../dashboard/appointments-data";
 import { Card, Chip } from "../dashboard/ui";
-import { CLIENT_APPOINTMENTS, findAdvocate } from "./client-data";
-import { type ClientNotification, type ClientNotificationIcon, type ClientNotificationTab, CLIENT_NOTIFICATIONS } from "./notifications-data";
+import { markAllNotificationsRead, markNotificationRead } from "../notification-actions";
 
-// Notifications (screen 22; design-variants B10): the advocate's list + detail pane (dashboard/notifications.tsx). The
-// detail pane heads the right rail, above the preferences link (B4: the toggles live in Profile Settings) and help.
+// Notifications (screen 22; design-variants B10): the advocate's list + detail pane (dashboard/notifications.tsx), from
+// GET /notifications. The detail pane heads the right rail, above the preferences link (B4: the toggles live in Profile
+// Settings) and help. Opening an unread notification marks it read.
+
+export type ClientNotificationTab = "important" | "messages" | "updates";
+export type ClientNotificationIcon = "calendar" | "chat" | "check" | "document" | "receipt" | "info";
+
+export type ClientNotification = {
+  id: string;
+  tab: ClientNotificationTab;
+  icon: ClientNotificationIcon;
+  title: string;
+  text: string;
+  at: string; // "Dec 21, 2025 · 09:00 AM"
+  unread: boolean;
+  link?: { label: string; href: string };
+};
 
 const ICONS: Record<ClientNotificationIcon, React.ReactNode> = {
   calendar: <CalendarMonthIcon size={26} />,
@@ -46,13 +56,21 @@ const TABS: { key: "all" | ClientNotificationTab; label: string; icon: React.Rea
 
 const PAGE_SIZE = 6;
 
-export function ClientNotificationCenter({ children }: { children?: React.ReactNode }) {
+export function ClientNotificationCenter({ notifications: all, children }: { notifications: ClientNotification[]; children?: React.ReactNode }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("all");
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(CLIENT_NOTIFICATIONS[0]?.id ?? null);
-  const [allRead, setAllRead] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(all[0]?.id ?? null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const run = (action: () => Promise<{ error: string } | undefined>) =>
+    startTransition(async () => {
+      setError((await action())?.error ?? null);
+    });
+  const open = (n: ClientNotification) => {
+    setSelectedId(n.id);
+    if (n.unread) run(() => markNotificationRead(n.id));
+  };
 
-  const all = allRead ? CLIENT_NOTIFICATIONS.map((n) => ({ ...n, unread: false })) : CLIENT_NOTIFICATIONS;
   const rows = all.filter((n) => tab === "all" || n.tab === tab);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -77,16 +95,16 @@ export function ClientNotificationCenter({ children }: { children?: React.ReactN
                   className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand"}`}
                 >
                   <span className={`flex ${active ? "" : t.key === "important" ? "text-[#d93636]" : "text-brand"}`}>{t.icon}</span>
-                  {t.label} ({CLIENT_NOTIFICATIONS.filter((n) => t.key === "all" || n.tab === t.key).length})
+                  {t.label} ({all.filter((n) => t.key === "all" || n.tab === t.key).length})
                 </button>
               );
             })}
           </div>
-          {/* shortcut: Mark All as Read only changes this page (it resets on reload); persist it with the notifications API. */}
-          <button type="button" onClick={() => setAllRead(true)} disabled={!all.some((n) => n.unread)} className="ml-auto inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline">
+          <button type="button" onClick={() => run(markAllNotificationsRead)} disabled={pending || !all.some((n) => n.unread)} className="ml-auto inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline">
             <CheckIcon size={18} /> Mark All as Read
           </button>
         </div>
+        {error && <p role="alert" className="mx-3 mt-3 rounded-xl bg-[#fdecec] px-3 py-2 text-sm font-medium text-[#c62828]">{error}</p>}
 
         {shown.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-muted">No notifications here yet.</p>
@@ -99,7 +117,7 @@ export function ClientNotificationCenter({ children }: { children?: React.ReactN
                   <button
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelectedId(n.id)}
+                    onClick={() => open(n)}
                     className={`flex w-full items-center gap-4 rounded-xl border px-3 py-3 text-left ${active ? "border-l-4 border-brand/30 border-l-brand bg-mint" : "border-line hover:border-brand/40"}`}
                   >
                     <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-mint-strong text-brand">{ICONS[n.icon]}</span>
@@ -156,7 +174,6 @@ export function ClientNotificationCenter({ children }: { children?: React.ReactN
 }
 
 function NotificationDetails({ n, onBack }: { n?: ClientNotification; onBack: () => void }) {
-  const a = n?.appointmentId ? CLIENT_APPOINTMENTS.find((x) => x.id === n.appointmentId) : undefined;
   return (
     <section aria-live="polite" className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
       <header className="flex items-center justify-between gap-3 bg-linear-to-r from-[#f1f8f4] to-white px-5 py-3.5">
@@ -185,22 +202,6 @@ function NotificationDetails({ n, onBack }: { n?: ClientNotification; onBack: ()
             </div>
           </div>
           <p className="text-[15px] text-ink">{n.text}</p>
-
-          {a && (
-            <div className="overflow-hidden rounded-xl border border-line">
-              <h4 className="flex items-center gap-2 bg-[#f1f8f4] px-4 py-2.5 font-heading font-bold text-navy">
-                <CalendarMonthIcon size={22} className="text-brand" /> Appointment Details
-              </h4>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 px-4 py-3 text-[15px] text-ink">
-                <dt>Date &amp; Time:</dt>
-                <dd>{dateParts(a.date).long} • {a.start} (PKT)</dd>
-                <dt>Consultation Type:</dt>
-                <dd className="flex items-center gap-2">{a.mode === "Video Call" ? <VideocamIcon size={20} className="text-brand" /> : <LocationOnIcon size={20} className="text-brand" />} {a.mode}</dd>
-                <dt>Advocate:</dt>
-                <dd className="flex items-center gap-2"><PersonIcon size={20} className="text-brand" /> {findAdvocate(a.advocateId)?.name}</dd>
-              </dl>
-            </div>
-          )}
 
           {n.link && (
             <Link href={n.link.href} className="inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-brand px-4 py-2.5 font-heading text-sm font-bold text-navy hover:bg-mint">
