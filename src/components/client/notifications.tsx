@@ -19,6 +19,7 @@ import {
 } from "../icons";
 import { Card, Chip } from "../dashboard/ui";
 import { markAllNotificationsRead, markNotificationRead } from "../notification-actions";
+import { reach } from "../reach";
 
 // Notifications (screen 22; design-variants B10): the advocate's list + detail pane (dashboard/notifications.tsx), from
 // GET /notifications. The detail pane heads the right rail, above the preferences link (B4: the toggles live in Profile
@@ -64,7 +65,7 @@ export function ClientNotificationCenter({ notifications: all, children }: { not
   const [pending, startTransition] = useTransition();
   const run = (action: () => Promise<{ error: string } | undefined>) =>
     startTransition(async () => {
-      setError((await action())?.error ?? null);
+      setError((await reach(action()))?.error ?? null);
     });
   const open = (n: ClientNotification) => {
     setSelectedId(n.id);

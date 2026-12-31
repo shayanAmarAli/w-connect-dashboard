@@ -21,6 +21,7 @@ import {
   ScheduleIcon,
   VisibilityIcon,
 } from "../icons";
+import { reach } from "../reach";
 import { BREAKS, type Day, NO_BREAK, breakLabel, clock, dayProblem, fromWindows, hourOptions, toMin, toWindows } from "./availability-data";
 import { type Month, WEEKDAYS, monthCells, monthLabel, weekday } from "./calendar-data";
 import { saveAvailability } from "./practice-actions";
@@ -144,7 +145,7 @@ export function AvailabilityEditor({ windows, months, today }: { windows: Availa
   const save = () =>
     start(async () => {
       setError(null);
-      const result = await saveAvailability(slots);
+      const result = await reach(saveAvailability(slots));
       if ("error" in result) setError(result.error);
       setSaved(!("error" in result));
     });
@@ -292,7 +293,7 @@ export function SlotForm({ windows, editing, children }: { windows: Availability
   const submit = (next: AvailabilityWindow[]) =>
     startTransition(async () => {
       setError(null);
-      const result = await saveAvailability(next);
+      const result = await reach(saveAvailability(next));
       if ("error" in result) setError(result.error);
       else router.push("/advocate/availability");
     });

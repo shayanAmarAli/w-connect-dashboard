@@ -17,6 +17,7 @@ import {
   StarIcon,
 } from "../icons";
 import { markAllNotificationsRead, markNotificationRead } from "../notification-actions";
+import { reach } from "../reach";
 import { Pager } from "./pager";
 import { Chip } from "./ui";
 
@@ -63,7 +64,7 @@ export function NotificationCenter({ notifications: list }: { notifications: Not
   const [pending, startTransition] = useTransition();
   const run = (action: () => Promise<{ error: string } | undefined>) =>
     startTransition(async () => {
-      setError((await action())?.error ?? null);
+      setError((await reach(action()))?.error ?? null);
     });
   const open = (n: Notification) => {
     setSelectedId(n.id);

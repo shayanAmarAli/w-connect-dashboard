@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { SendIcon } from "../icons";
+import { reach } from "../reach";
 import { respondToReview } from "./review-actions";
 
 // The reply box under an unanswered review. One reply per review, so it disappears once the page refreshes with it.
@@ -14,7 +15,7 @@ export function ReviewReply({ id }: { id: string }) {
       className="mt-3 flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        startTransition(async () => setError((await respondToReview(id, text))?.error ?? null));
+        startTransition(async () => setError((await reach(respondToReview(id, text)))?.error ?? null));
       }}
     >
       <label htmlFor={`reply-${id}`} className="text-sm font-semibold text-ink">Reply publicly</label>

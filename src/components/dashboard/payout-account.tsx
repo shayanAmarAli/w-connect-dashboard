@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import type { PayoutAccount } from "@/lib/api/wallet";
 import { AccountBalanceIcon, AddIcon, CheckCircleIcon, CreditCardIcon, EditIcon } from "../icons";
+import { reach } from "../reach";
 import { Card, Chip } from "./ui";
 import { savePayoutAccount } from "./wallet-actions";
 
@@ -24,7 +25,7 @@ export function PayoutAccountCard({ account }: { account: PayoutAccount | null }
     const get = (k: string) => String(form.get(k) ?? "");
     setError(null);
     start(async () => {
-      const result = await savePayoutAccount({ bankCode: get("bankCode"), accountNo: get("accountNo"), accountTitle: get("accountTitle"), cnic: get("cnic") });
+      const result = await reach(savePayoutAccount({ bankCode: get("bankCode"), accountNo: get("accountNo"), accountTitle: get("accountTitle"), cnic: get("cnic") }));
       if (result) setError(result.error);
       else setEditing(false);
     });

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ArrowForwardIcon, BoltIcon, CalendarMonthIcon, CheckCircleIcon, CloseIcon, VideocamIcon } from "../icons";
+import { reach } from "../reach";
 import { type Appointment, isUpcoming } from "./consultation-status";
 import { cancelAppointment, markHeld } from "./practice-actions";
 import { Card } from "./ui";
@@ -18,7 +19,7 @@ export function AppointmentActions({ a }: { a: Pick<Appointment, "id" | "status"
   const act = (action: (id: string) => Promise<{ error: string } | { ok: true }>) =>
     start(async () => {
       setError(null);
-      const result = await action(a.id);
+      const result = await reach(action(a.id));
       if ("error" in result) setError(result.error);
       setConfirming(false);
     });

@@ -37,6 +37,7 @@ import { DOC_TYPE_LABEL, OpenFileButton, UploadDocumentForm, fileKind } from "..
 import { Card, Chip, DocIcon } from "../dashboard/ui";
 import { PersonPhoto } from "../person-photo";
 import { SITE } from "../site-url";
+import { reach } from "../reach";
 import type { BriefStatus } from "./client-data";
 
 // My Legal Briefs (screen 13) and Legal Brief Details (14), from the client's posted problems (GET /problems/me) and the
@@ -400,7 +401,7 @@ export function BriefActions({ matter }: { matter?: { id: string; title: string;
     if (!matter || !window.confirm(`Confirm that ${matter.lawyerName} has completed the work? The fee held in escrow is released to them.`)) return;
     setConfirming(true);
     setError(null);
-    const res = await confirmCompletion(matter.id);
+    const res = await reach(confirmCompletion(matter.id));
     setConfirming(false);
     if ("error" in res) setError(res.error);
   }

@@ -26,6 +26,7 @@ import {
 import { SITE } from "../site-url";
 import { Card, Chip, QuickActions } from "../dashboard/ui";
 import { PersonPhoto } from "../person-photo";
+import { reach } from "../reach";
 import { resendVerification, updateProfile, uploadPhoto } from "./client-actions";
 
 // Profile Settings (screen 20, design-variants B3/B4): profile card, four tabs and Quick Actions tiles (C8). The profile,
@@ -66,7 +67,7 @@ export function EmailStatus({ verified }: { verified?: boolean }) {
         type="button"
         disabled={pending}
         onClick={() => start(async () => {
-          const r = await resendVerification();
+          const r = await reach(resendVerification());
           setNote("error" in r ? r.error : "We sent you a new verification link.");
         })}
         className="text-[13px] font-semibold text-brand hover:underline disabled:opacity-60"
@@ -90,7 +91,7 @@ export function ProfileCard({ user: u }: { user: Profile }) {
     form.set("file", file);
     setError(null);
     start(async () => {
-      const result = await uploadPhoto(form);
+      const result = await reach(uploadPhoto(form));
       if (result) setError(result.error);
     });
   }
@@ -172,7 +173,7 @@ function PersonalInfo({ user: u }: { user: Profile }) {
     const get = (k: string) => String(form.get(k) ?? "");
     setMessage(null);
     start(async () => {
-      const result = await updateProfile({ fullName: get("name"), email: get("email"), mobile: get("phone") });
+      const result = await reach(updateProfile({ fullName: get("name"), email: get("email"), mobile: get("phone") }));
       setMessage(result ?? { ok: get("email").trim().toLowerCase() !== u.email ? "Profile updated. Check your inbox to verify your new email." : "Profile updated." });
     });
   }

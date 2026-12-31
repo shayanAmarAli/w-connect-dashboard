@@ -19,6 +19,7 @@ import {
 } from "../icons";
 import { Card, Chip } from "../dashboard/ui";
 import { PersonPhoto } from "../person-photo";
+import { reach } from "../reach";
 import { sendPasswordReset } from "./client-actions";
 import { EmailStatus, type Profile, Toggle } from "./settings";
 
@@ -120,7 +121,7 @@ export function ChangePassword({ email }: { email?: string | null }) {
           type="button"
           disabled={pending || !email}
           onClick={() => start(async () => {
-            const r = await sendPasswordReset();
+            const r = await reach(sendPasswordReset());
             setNote("error" in r ? { error: r.error } : { ok: "Check your inbox for the password reset link." });
           })}
           className="mt-1 inline-flex items-center justify-center gap-2 self-center rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep disabled:opacity-60"

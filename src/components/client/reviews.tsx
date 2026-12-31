@@ -20,6 +20,7 @@ import type { Engagement, LawyerCard } from "@/lib/api/client";
 import { formatDate } from "@/lib/format";
 import { Avatar, Card, StatCard } from "../dashboard/ui";
 import { PersonPhoto } from "../person-photo";
+import { reach } from "../reach";
 import { submitReview } from "./client-actions";
 import { CLIENT_REVIEWS, findAdvocate } from "./client-data";
 
@@ -176,7 +177,7 @@ function ReviewForm({ item, onCancel, onDone }: { item: PendingReview; onCancel:
     if (!comment.trim()) return setError("Write a few words about your experience.");
     setError(null);
     start(async () => {
-      const result = await submitReview({ engagementType: item.engagement.type, engagementId: item.engagement.id, comment, ...ratings });
+      const result = await reach(submitReview({ engagementType: item.engagement.type, engagementId: item.engagement.id, comment, ...ratings }));
       if (result) setError(result.error);
       else onDone();
     });

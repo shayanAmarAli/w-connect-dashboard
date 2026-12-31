@@ -19,6 +19,7 @@ import {
   WorkIcon,
 } from "../icons";
 import { PersonPhoto } from "../person-photo";
+import { reach } from "../reach";
 import { keepValues } from "./keep-values";
 import { type ProfileResult, saveProfile, uploadProfilePhoto } from "./profile-actions";
 import { Card, Chip } from "./ui";
@@ -90,7 +91,7 @@ const FORM_ID = "profile-form";
 // - lg with a card of 640px or more: a left column with the photo, name and Change Photo beside the same fields.
 function PersonalInformation({ account, lawyer }: { account: ProfileAccount; lawyer: ProfileLawyer | null }) {
   const [bio, setBio] = useState(lawyer?.bio ?? "");
-  const [state, action, saving] = useActionState<ProfileResult, FormData>(saveProfile, null);
+  const [state, action, saving] = useActionState<ProfileResult, FormData>((prev, form) => reach(saveProfile(prev, form)), null);
   const [, startTransition] = useTransition();
   const required = <span aria-hidden className="text-[#d93636]"> *</span>;
   return (
@@ -178,7 +179,7 @@ function PhotoButton() {
           if (!file) return;
           const data = new FormData();
           data.append("file", file);
-          startTransition(async () => setError((await uploadProfilePhoto(data))?.error ?? null));
+          startTransition(async () => setError((await reach(uploadProfilePhoto(data)))?.error ?? null));
         }}
       />
       {error && <p role="alert" className="max-w-56 text-center text-[13px] font-medium text-[#c62828]">{error}</p>}

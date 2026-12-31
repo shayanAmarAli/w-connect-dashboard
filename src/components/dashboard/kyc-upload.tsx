@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { ArrowBackIcon, CheckCircleIcon, CloudUploadIcon, DescriptionIcon, InfoIcon, SaveIcon } from "../icons";
 import { SITE } from "../site-url";
+import { reach } from "../reach";
 import { keepValues } from "./keep-values";
 import { type KycResult, saveApplicationDetails, submitApplication, uploadKycDocument } from "./kyc-actions";
 import { KYC_ACCEPT, KYC_FORMATS, KYC_MAX_MB, KYC_REQUIREMENT, KycIcon, SENIORITY, kycFileProblem } from "./kyc-data";
@@ -55,7 +56,7 @@ function Select({ name, text, value, options }: { name: keyof KycDetails; text: 
 
 // The application's required details (the backend's draft needs them before any document can be stored).
 export function KycDetailsForm({ initial, options, isNew }: { initial: KycDetails; options: KycOptions; isNew: boolean }) {
-  const [state, action, saving] = useActionState(saveApplicationDetails, null);
+  const [state, action, saving] = useActionState((prev: KycResult, form: FormData) => reach(saveApplicationDetails(prev, form)), null);
   const [, startTransition] = useTransition();
   const field = (name: keyof KycDetails, text: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
@@ -99,7 +100,7 @@ function DocumentCard({ doc, editable }: { doc: KycDocument; editable: boolean }
     const data = new FormData();
     data.append("key", doc.key);
     data.append("file", file);
-    startTransition(async () => setError((await uploadKycDocument(data))?.error ?? null));
+    startTransition(async () => setError((await reach(uploadKycDocument(data)))?.error ?? null));
   };
   return (
     <li className="grid grid-cols-1 gap-4 rounded-2xl border border-line bg-white p-4 shadow-soft sm:grid-cols-[1fr_210px]">
@@ -168,7 +169,7 @@ const CONSENTS = [
 // The final step: consent to the current policy version (boxes start unticked; each acceptance is stored as evidence),
 // then submit. Missing required documents are listed instead of a button that can only fail.
 export function KycSubmitPanel({ policy, missing, again }: { policy: { version: string; url: string; effectiveDate: string }; missing: string[]; again?: boolean }) {
-  const [state, action, submitting] = useActionState(submitApplication, null);
+  const [state, action, submitting] = useActionState((prev: KycResult, form: FormData) => reach(submitApplication(prev, form)), null);
   const [, startTransition] = useTransition();
   const policyUrl = SITE + policy.url;
   return (

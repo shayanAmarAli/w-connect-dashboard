@@ -23,6 +23,7 @@ import {
   ScheduleIcon,
   SendIcon,
 } from "../icons";
+import { reach } from "../reach";
 import { MoneyStatusChip } from "./payouts";
 import { pkr } from "./payouts-data";
 import { Card } from "./ui";
@@ -250,7 +251,8 @@ export function WithdrawalConfirm({ limits, amount, children }: { limits: Wallet
   const confirm = () =>
     start(async () => {
       setError(null);
-      const result = await requestWithdrawal(amount);
+      // The request may have gone through before the connection dropped, and a retry would withdraw twice.
+      const result = await reach(requestWithdrawal(amount), "We couldn't confirm your request. Check your withdrawal history on Payouts before trying again.");
       if (result) setError(result.error);
     });
 

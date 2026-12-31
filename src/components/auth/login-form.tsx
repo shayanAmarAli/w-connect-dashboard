@@ -3,12 +3,16 @@
 import { useActionState } from "react";
 import { LockIcon, MailIcon } from "../icons";
 import { SITE } from "../site-url";
-import { logIn } from "./actions";
+import { NO_CONNECTION } from "../reach";
+import { type LoginState, logIn } from "./actions";
 
 const field = "w-full rounded-xl border border-line bg-white py-3 pr-3 pl-11 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 export function LoginForm({ next }: { next?: string }) {
-  const [state, action, pending] = useActionState(logIn, null);
+  const [state, action, pending] = useActionState(
+    (prev: LoginState, form: FormData): Promise<LoginState> => logIn(prev, form).catch(() => ({ error: NO_CONNECTION, email: String(form.get("email") ?? "") })),
+    null,
+  );
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="next" value={next ?? ""} />

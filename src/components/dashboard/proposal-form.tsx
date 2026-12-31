@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { SendIcon } from "../icons";
+import { reach } from "../reach";
 import { sendProposal } from "./practice-actions";
 import { Card } from "./ui";
 
@@ -23,7 +24,7 @@ export function ProposalForm({ problemId }: { problemId: string }) {
           e.preventDefault();
           start(async () => {
             setError(null);
-            const result = await sendProposal(problemId, { fee, note });
+            const result = await reach(sendProposal(problemId, { fee, note }));
             if ("error" in result) setError(result.error);
           });
         }}

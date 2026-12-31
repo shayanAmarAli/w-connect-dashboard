@@ -26,6 +26,7 @@ import { dateParts } from "../dashboard/appointments-data";
 import { Card, StatusChip, ViewAll } from "../dashboard/ui";
 import { PersonPhoto } from "../person-photo";
 import { SITE } from "../site-url";
+import { reach } from "../reach";
 import { type ClientAppointment, modeLabel } from "./appointments-data";
 import { cancelConsultation, confirmConsultation } from "./client-actions";
 
@@ -77,7 +78,7 @@ function ConsultationActions({ a }: { a: ClientAppointment }) {
   const act = (call: () => Promise<{ error: string } | undefined>) =>
     start(async () => {
       setError(null);
-      const result = await call();
+      const result = await reach(call());
       if (result) setError(result.error);
     });
   return (

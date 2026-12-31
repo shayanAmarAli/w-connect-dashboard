@@ -2,8 +2,9 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { ArrowForwardIcon, CallIcon, LanguageIcon, LockIcon, MailIcon, PersonIcon, SaveIcon, ScheduleIcon } from "../icons";
+import { reach } from "../reach";
 import { keepValues } from "./keep-values";
-import { saveProfile } from "./profile-actions";
+import { type ProfileResult, saveProfile } from "./profile-actions";
 import { resendVerificationEmail, sendPasswordResetLink } from "./settings-actions";
 
 // Settings' live parts: the account fields (saved through PUT /me/profile, the same action as My Profile), the email
@@ -21,7 +22,7 @@ function Status({ result }: { result: { error: string } | { ok: string } | null 
 }
 
 export function AccountForm({ account }: { account: AccountValues }) {
-  const [state, action, saving] = useActionState(saveProfile, null);
+  const [state, action, saving] = useActionState((prev: ProfileResult, form: FormData) => reach(saveProfile(prev, form)), null);
   const [, startSave] = useTransition();
   const [resend, setResend] = useState<{ error: string } | { ok: string } | null>(null);
   const [sending, startTransition] = useTransition();
@@ -44,7 +45,7 @@ export function AccountForm({ account }: { account: AccountValues }) {
           <button
             type="button"
             disabled={sending}
-            onClick={() => startTransition(async () => setResend(await resendVerificationEmail()))}
+            onClick={() => startTransition(async () => setResend(await reach(resendVerificationEmail())))}
             className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-4 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint disabled:opacity-60"
           >
             <MailIcon size={18} /> {sending ? "Sending…" : "Resend verification email"}
@@ -84,7 +85,7 @@ export function ChangePasswordButton({ className, labelClass }: { className: str
   const [sending, startTransition] = useTransition();
   return (
     <>
-      <button type="button" disabled={sending} title="Email me a password reset link" onClick={() => startTransition(async () => setResult(await sendPasswordResetLink()))} className={`${className} disabled:opacity-60`}>
+      <button type="button" disabled={sending} title="Email me a password reset link" onClick={() => startTransition(async () => setResult(await reach(sendPasswordResetLink())))} className={`${className} disabled:opacity-60`}>
         <LockIcon size={18} className="hidden @min-[480px]:block" />
         <span className={labelClass}>{sending ? "Sending…" : "Email Reset Link"}</span> <ArrowForwardIcon size={20} />
       </button>
