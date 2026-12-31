@@ -193,7 +193,7 @@ export function BriefHeader({ p }: { p: ProblemView }) {
         </div>
         <ProblemStatusChip p={p} />
       </div>
-      <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+      <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {tiles.map((t) => (
           <div key={t.label} className="flex items-center gap-3 rounded-xl bg-mint px-4 py-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-brand">{t.icon}</span>
