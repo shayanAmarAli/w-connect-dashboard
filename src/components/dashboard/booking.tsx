@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowForwardIcon, CalendarMonthIcon, CallIcon, GroupsIcon, ScheduleIcon, VideocamIcon } from "../icons";
-import { dateParts } from "./appointments-data";
+import type { AvailabilityWindow } from "@/lib/api/practice";
 import { Choice, MiniCalendar, Select } from "./availability";
-import { clock, isOpen } from "./availability-data";
-import { LAST_DAY, TODAY, addDays, monthOf } from "./calendar-data";
+import { clock, toMin, windowsOn } from "./availability-data";
+import { type Month, addDays, longDay, monthEnd, monthOf } from "./calendar-data";
 import { Card } from "./ui";
 
 // Consultation Booking (screen 45). Its "My Upcoming Appointments" list is dropped in favour of a link to Appointments
-// (design-variants B8). Bookable days follow the default working hours and unavailable dates from Availability (41).
+// (design-variants B8). Bookable days and times follow the advocate's saved weekly hours (GET /availability/me).
 
 const TYPES = [
   { label: "Video Call", icon: <VideocamIcon size={22} /> },
@@ -19,28 +19,30 @@ const TYPES = [
 ];
 const DURATIONS = [30, 45, 60];
 
-const DATES: string[] = [];
-for (let d = TODAY; d <= LAST_DAY; d = addDays(d, 1)) if (isOpen(d)) DATES.push(d);
-
-// Start times every 30 minutes that fit inside 09:00 AM – 05:00 PM without crossing the 01:00–02:00 PM break.
-function startTimes(minutes: number) {
-  const out: number[] = [];
-  for (let t = 9 * 60; t + minutes <= 17 * 60; t += 30) if (t + minutes <= 13 * 60 || t >= 14 * 60) out.push(t);
-  return out;
+// Start times every 30 minutes that fit inside one of that day's windows.
+function startTimes(windows: AvailabilityWindow[], minutes: number) {
+  return windows.flatMap((w) => {
+    const out: number[] = [];
+    for (let t = toMin(w.start); t + minutes <= toMin(w.end); t += 30) out.push(t);
+    return out;
+  });
 }
 
-// shortcut: Book Appointment has no backend yet (data-pending shows a notice); post the booking to the appointments API (it will also need a client).
-export function BookingForm() {
+// shortcut: Book Appointment has no backend for advocates (clients book on the website), so it keeps data-pending; post the
+// booking once the API lets an advocate book for a client.
+export function BookingForm({ windows, months, today }: { windows: AvailabilityWindow[]; months: Month[]; today: string }) {
+  const dates: string[] = [];
+  for (let d = today; d <= monthEnd(months[months.length - 1]); d = addDays(d, 1)) if (windowsOn(d, windows).length) dates.push(d);
   const [type, setType] = useState("Video Call");
-  const [date, setDate] = useState("2025-12-22");
-  const [month, setMonth] = useState(monthOf("2025-12-22"));
+  const [date, setDate] = useState(dates[0] ?? today);
+  const [month, setMonth] = useState(monthOf(dates[0] ?? today, months));
   const [minutes, setMinutes] = useState(30);
-  const [time, setTime] = useState(10 * 60);
-  const starts = startTimes(minutes);
+  const [time, setTime] = useState(-1);
+  const starts = startTimes(windowsOn(date, windows), minutes);
   const start = starts.includes(time) ? time : starts[0];
   const pick = (iso: string) => {
     setDate(iso);
-    setMonth(monthOf(iso));
+    setMonth(monthOf(iso, months));
   };
   const heading = "mb-2 font-heading text-[15px] font-bold text-navy";
 
@@ -57,11 +59,11 @@ export function BookingForm() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <p aria-hidden className={heading}>Select Date</p>
-              <Select label="Select Date" value={date} onChange={pick} icon={<CalendarMonthIcon size={20} />} options={DATES.map((d) => ({ value: d, label: dateParts(d).long }))} />
+              <Select label="Select Date" value={date} onChange={pick} icon={<CalendarMonthIcon size={20} />} options={dates.length ? dates.map((d) => ({ value: d, label: longDay(d) })) : [{ value: today, label: "No available days" }]} />
             </div>
             <div>
               <p aria-hidden className={heading}>Select Time</p>
-              <Select label="Select Time" value={String(start)} onChange={(v) => setTime(Number(v))} icon={<ScheduleIcon size={20} />} options={starts.map((t) => ({ value: String(t), label: `${clock(t)} – ${clock(t + minutes)}` }))} />
+              <Select label="Select Time" value={String(start ?? "")} onChange={(v) => setTime(Number(v))} icon={<ScheduleIcon size={20} />} options={starts.length ? starts.map((t) => ({ value: String(t), label: `${clock(t)} – ${clock(t + minutes)}` })) : [{ value: "", label: "No times available" }]} />
             </div>
           </div>
           <div>
@@ -79,14 +81,15 @@ export function BookingForm() {
       <Card icon={<CalendarMonthIcon size={26} />} title="Available Schedule">
         <div className="px-5 pt-2 pb-4">
           <MiniCalendar
+            months={months}
             month={month}
             onMonth={setMonth}
             day={(iso, n) =>
-              DATES.includes(iso) ? (
+              dates.includes(iso) ? (
                 <button
                   type="button"
                   aria-pressed={iso === date}
-                  aria-label={`${dateParts(iso).long}, available`}
+                  aria-label={`${longDay(iso)}, available`}
                   onClick={() => pick(iso)}
                   className={`flex size-9 flex-col items-center justify-center rounded-full font-bold text-brand ${iso === date ? "bg-[#cfeedd]" : "hover:bg-mint"}`}
                 >

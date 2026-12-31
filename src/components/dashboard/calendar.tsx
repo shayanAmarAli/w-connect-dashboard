@@ -21,13 +21,15 @@ import {
   VideocamIcon,
   ViewDayIcon,
 } from "../icons";
-import { dateParts } from "./appointments-data";
+import { type CalendarEvent, type EventKind, type Month, WEEKDAYS, addDays, fmt, longDay, monthCells, monthEnd, monthLabel, monthOf, monthStart, weekday } from "./calendar-data";
+import { ConsultationChip } from "./consultation-status";
+import { Card, QuickActions, ViewAll } from "./ui";
 
-import { type CalendarEvent, type EventKind, EVENTS, FIRST_DAY, LAST_DAY, MONTHS, TODAY, WEEKDAYS, addDays, eventsOn, fmt, monthCells, monthLabel, monthOf, monthStart, weekday } from "./calendar-data";
-import { Card, QuickActions, StatusChip, ViewAll } from "./ui";
-
-// Advocate Calendar & Schedule (screen 54), the only full calendar (design-variants B8). The legend's colours are used
-// throughout; the mockup's grid contradicts its own legend (an orange court date, a green consultation).
+// Advocate Calendar & Schedule (screen 54), the only full calendar (design-variants B8): consultations and the matters'
+// next hearings from the API, over the months the page passes in. The legend's colours are used throughout; the mockup's
+// grid contradicts its own legend (an orange court date, a green consultation).
+// shortcut: personal events have no backend, so none are shown and Add New Event keeps data-pending; add them with a
+// calendar API.
 const KIND: Record<EventKind, { label: string; plural: string; dot: string; chip: string }> = {
   consultation: { label: "Consultation", plural: "Consultations", dot: "bg-[#2f7de1]", chip: "bg-[#e4efff] text-[#2563c9]" },
   court: { label: "Court Date", plural: "Court Dates", dot: "bg-[#14894a]", chip: "bg-[#e3f4ea] text-[#137a46]" },
@@ -44,23 +46,26 @@ type View = (typeof VIEWS)[number]["key"];
 const longDate = (iso: string) => fmt(iso, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const Dot = ({ kind }: { kind: EventKind }) => <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${KIND[kind].dot}`} />;
 
-export function CalendarSchedule() {
+export function CalendarSchedule({ events, today, months }: { events: CalendarEvent[]; today: string; months: Month[] }) {
   const [view, setView] = useState<View>("month");
-  const [month, setMonth] = useState(0);
-  const [selected, setSelected] = useState("2025-12-20");
+  const [month, setMonth] = useState(monthOf(today, months));
+  const [selected, setSelected] = useState(today);
+  const FIRST_DAY = monthStart(months[0]);
+  const LAST_DAY = monthEnd(months[months.length - 1]);
+  const eventsOn = (iso: string) => events.filter((e) => e.date === iso);
 
   const select = (iso: string) => {
     const d = iso < FIRST_DAY ? FIRST_DAY : iso > LAST_DAY ? LAST_DAY : iso;
     setSelected(d);
-    setMonth(monthOf(d));
+    setMonth(monthOf(d, months));
   };
   const showMonth = (i: number) => {
     setMonth(i);
-    setSelected(monthStart(i));
+    setSelected(monthStart(months[i]));
   };
   const step = (dir: 1 | -1) => (view === "month" ? showMonth(month + dir) : select(addDays(selected, dir * (view === "week" ? 7 : 1))));
   const atStart = view === "month" ? month === 0 : selected === FIRST_DAY;
-  const atEnd = view === "month" ? month === MONTHS.length - 1 : selected === LAST_DAY;
+  const atEnd = view === "month" ? month === months.length - 1 : selected === LAST_DAY;
   const navBtn = "rounded-full p-1.5 text-ink hover:bg-mint disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
@@ -83,7 +88,7 @@ export function CalendarSchedule() {
           <button type="button" aria-label={`Previous ${view}`} disabled={atStart} onClick={() => step(-1)} className={navBtn}><ChevronLeftIcon size={22} /></button>
           <span className="relative flex items-center">
             <select aria-label="Month" value={month} onChange={(e) => showMonth(Number(e.target.value))} className="appearance-none bg-transparent py-1 pr-7 pl-2 font-heading text-[15px] font-semibold text-navy outline-none focus-visible:ring-2 focus-visible:ring-brand/30">
-              {MONTHS.map((_, i) => <option key={i} value={i}>{monthLabel(i)}</option>)}
+              {months.map((m, i) => <option key={i} value={i}>{monthLabel(m)}</option>)}
             </select>
             <ExpandMoreIcon size={18} className="pointer-events-none absolute right-1 text-ink" />
           </span>
@@ -96,8 +101,8 @@ export function CalendarSchedule() {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_420px]">
         <div className="min-w-0">
-          {view === "month" && <MonthGrid month={month} selected={selected} onSelect={select} />}
-          {view === "week" && <WeekList selected={selected} onSelect={select} />}
+          {view === "month" && <MonthGrid month={months[month]} selected={selected} onSelect={select} eventsOn={eventsOn} />}
+          {view === "week" && <WeekList selected={selected} onSelect={select} eventsOn={eventsOn} first={FIRST_DAY} last={LAST_DAY} />}
           {view === "day" && (
             <section aria-label={longDate(selected)} className="rounded-2xl border border-line bg-white px-5 py-2 shadow-soft">
               <h2 className="border-b border-line py-3 font-heading text-lg font-bold text-navy">{longDate(selected)}</h2>
@@ -105,11 +110,11 @@ export function CalendarSchedule() {
             </section>
           )}
         </div>
-        <DayPanel selected={selected} onSelect={select} />
+        <DayPanel selected={selected} onSelect={select} events={eventsOn(selected)} first={FIRST_DAY} last={LAST_DAY} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-3">
-        <Summary month={month} />
+        <Summary month={months[month]} events={events} />
         {/* Export Calendar from the mockup is left out: it needs a calendar export (ICS) endpoint. */}
         <QuickActions
           items={[
@@ -117,13 +122,15 @@ export function CalendarSchedule() {
             { label: "Block Time", href: "/advocate/availability#unavailable-dates", icon: <BlockIcon size={24} /> },
           ]}
         />
-        <UpcomingActivity />
+        <UpcomingActivity events={events} today={today} />
       </div>
     </>
   );
 }
 
-function MonthGrid({ month, selected, onSelect }: { month: number; selected: string; onSelect: (iso: string) => void }) {
+type EventsOn = (iso: string) => CalendarEvent[];
+
+function MonthGrid({ month, selected, onSelect, eventsOn }: { month: Month; selected: string; onSelect: (iso: string) => void; eventsOn: EventsOn }) {
   return (
     <section aria-label={monthLabel(month)} className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
       <div className="grid grid-cols-7 bg-[#eaf5ee] text-center text-sm font-semibold text-navy">
@@ -171,16 +178,16 @@ function MonthGrid({ month, selected, onSelect }: { month: number; selected: str
 }
 
 // The selected day's week, Sunday to Saturday.
-function WeekList({ selected, onSelect }: { selected: string; onSelect: (iso: string) => void }) {
+function WeekList({ selected, onSelect, eventsOn, first, last }: { selected: string; onSelect: (iso: string) => void; eventsOn: EventsOn; first: string; last: string }) {
   const start = addDays(selected, -weekday(selected));
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   return (
-    <section aria-label={`Week of ${dateParts(start).long}`} className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
+    <section aria-label={`Week of ${longDay(start)}`} className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
       <ul>
         {days.map((iso) => {
-          const d = dateParts(iso);
+          const d = { weekday: fmt(iso, { weekday: "short" }), day: fmt(iso, { day: "numeric" }), month: fmt(iso, { month: "short" }) };
           const ev = eventsOn(iso);
-          const out = iso < FIRST_DAY || iso > LAST_DAY;
+          const out = iso < first || iso > last;
           return (
             <li key={iso} className="border-b border-line last:border-0">
               <button
@@ -225,14 +232,14 @@ function EventList({ events }: { events: CalendarEvent[] }) {
       {events.map((e) => (
         <li key={e.id} className="border-b border-line py-4 last:border-0">
           <p className="flex flex-wrap items-center gap-2.5 font-heading text-[16px] font-bold text-navy">
-            <Dot kind={e.kind} /> {e.title} {e.status && e.status !== "Confirmed" && <StatusChip status={e.status} />}
+            <Dot kind={e.kind} /> {e.title} {e.status && e.status !== "confirmed" && <ConsultationChip status={e.status} />}
           </p>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3 text-[15px] text-ink">
             <div className="space-y-1.5">
               {e.time && <p className={row}><ScheduleIcon size={20} className="shrink-0 text-brand" /> {e.time}</p>}
               {e.who && <p className={row}><PersonIcon size={20} className="shrink-0 text-brand" /> {e.who}</p>}
               {e.caseTitle && <p className={row}><FolderIcon size={20} className="shrink-0 text-brand" /> {e.caseTitle}</p>}
-              {e.mode && <p className={row}>{e.mode === "Video Call" ? <VideocamIcon size={20} className="shrink-0 text-brand" /> : <GroupsIcon size={20} className="shrink-0 text-brand" />} {e.mode}</p>}
+              {e.mode && <p className={row}>{e.mode === "In-Person" ? <GroupsIcon size={20} className="shrink-0 text-brand" /> : <VideocamIcon size={20} className="shrink-0 text-brand" />} {e.mode}</p>}
               {e.where && <p className={row}><LocationOnIcon size={20} className="shrink-0 text-brand" /> {e.where}</p>}
             </div>
             {e.href && (
@@ -248,21 +255,21 @@ function EventList({ events }: { events: CalendarEvent[] }) {
 }
 
 // shortcut: Add New Event has no backend yet (data-pending shows a notice); open an event form and save it through the calendar API.
-function DayPanel({ selected, onSelect }: { selected: string; onSelect: (iso: string) => void }) {
+function DayPanel({ selected, onSelect, events, first, last }: { selected: string; onSelect: (iso: string) => void; events: CalendarEvent[]; first: string; last: string }) {
   const btn = "rounded-full border border-line bg-white p-1 text-ink hover:bg-mint disabled:opacity-30";
   return (
     <Card
       icon={<CalendarMonthIcon size={26} />}
-      title={`${dateParts(selected).long} (${fmt(selected, { weekday: "long" })})`}
+      title={`${longDay(selected)} (${fmt(selected, { weekday: "long" })})`}
       action={
         <span className="flex gap-1.5">
-          <button type="button" aria-label="Previous day" disabled={selected === FIRST_DAY} onClick={() => onSelect(addDays(selected, -1))} className={btn}><ChevronLeftIcon size={20} /></button>
-          <button type="button" aria-label="Next day" disabled={selected === LAST_DAY} onClick={() => onSelect(addDays(selected, 1))} className={btn}><ChevronRightIcon size={20} /></button>
+          <button type="button" aria-label="Previous day" disabled={selected === first} onClick={() => onSelect(addDays(selected, -1))} className={btn}><ChevronLeftIcon size={20} /></button>
+          <button type="button" aria-label="Next day" disabled={selected === last} onClick={() => onSelect(addDays(selected, 1))} className={btn}><ChevronRightIcon size={20} /></button>
         </span>
       }
     >
       <div aria-live="polite" className="px-5">
-        <EventList events={eventsOn(selected)} />
+        <EventList events={events} />
       </div>
       <div className="px-5 pb-5">
         <button type="button" data-pending="Adding events" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
@@ -273,9 +280,9 @@ function DayPanel({ selected, onSelect }: { selected: string; onSelect: (iso: st
   );
 }
 
-function Summary({ month }: { month: number }) {
+function Summary({ month, events }: { month: Month; events: CalendarEvent[] }) {
   const prefix = monthStart(month).slice(0, 7);
-  const inMonth = EVENTS.filter((e) => e.date.startsWith(prefix));
+  const inMonth = events.filter((e) => e.date.startsWith(prefix));
   return (
     <Card icon={<BarChartIcon size={26} />} title="Schedule Summary" action={<span className="text-sm text-body">{monthLabel(month)}</span>}>
       <dl className="grid grid-cols-3 divide-x divide-line px-3 pt-2 pb-5 text-center">
@@ -290,16 +297,17 @@ function Summary({ month }: { month: number }) {
   );
 }
 
-function UpcomingActivity() {
-  const next = EVENTS.filter((e) => e.date >= TODAY).slice(0, 3);
+function UpcomingActivity({ events, today }: { events: CalendarEvent[]; today: string }) {
+  const next = events.filter((e) => e.date >= today).slice(0, 3);
   return (
     <Card icon={<ScheduleIcon size={26} />} title="Upcoming Activity" action={<ViewAll href="/advocate/appointments" />}>
+      {next.length === 0 && <p className="px-5 pb-5 text-sm text-muted">Nothing scheduled.</p>}
       <ul className="px-5 pb-3">
         {next.map((e) => (
           <li key={e.id} className="flex gap-3 border-b border-line py-2.5 text-[14px] last:border-0">
             <span className="mt-1.5"><Dot kind={e.kind} /></span>
             <span>
-              <span className="block text-ink">{dateParts(e.date).long}{e.start && ` • ${e.start}`}</span>
+              <span className="block text-ink">{longDay(e.date)}{e.start && ` • ${e.start}`}</span>
               <span className="block text-body">{e.label}</span>
             </span>
           </li>

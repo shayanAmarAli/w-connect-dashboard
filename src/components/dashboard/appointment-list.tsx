@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BalanceIcon, CalendarMonthIcon, CancelIcon, CheckCircleIcon, ListAltIcon, ScheduleIcon, TodayIcon, VideocamIcon, VisibilityIcon } from "../icons";
-import { type Appointment, dateParts, isUpcoming } from "./appointments-data";
+import { formatPkr, formatTime } from "@/lib/format";
+import { CancelIcon, CheckCircleIcon, ListAltIcon, PaidIcon, ScheduleIcon, TodayIcon, VisibilityIcon } from "../icons";
+import { PersonPhoto } from "../person-photo";
+import { type Appointment, ConsultationChip, MODE_LABEL, endOf, instantParts, isCancelled, isDone, isUpcoming } from "./consultation-status";
 
-import { Avatar, StatusChip } from "./ui";
-
-// Appointments list with filter tabs (screen 35). Upcoming is soonest first; the others are most recent first.
+// Appointments list with filter tabs (screen 35), from GET /consultations/assigned. Upcoming is soonest first; the others
+// are most recent first.
 const TABS = [
   { key: "upcoming", label: "Upcoming", short: "Upcoming", icon: <ScheduleIcon size={20} />, match: isUpcoming },
-  { key: "completed", label: "Completed", short: "Completed", icon: <CheckCircleIcon size={20} className="text-[#14894a]" />, match: (a: Appointment) => a.status === "Completed" },
-  { key: "cancelled", label: "Cancelled", short: "Cancelled", icon: <CancelIcon size={20} className="text-[#d93636]" />, match: (a: Appointment) => a.status === "Cancelled" },
+  { key: "completed", label: "Completed", short: "Completed", icon: <CheckCircleIcon size={20} className="text-[#14894a]" />, match: isDone },
+  { key: "cancelled", label: "Cancelled", short: "Cancelled", icon: <CancelIcon size={20} className="text-[#d93636]" />, match: isCancelled },
   { key: "all", label: "All Appointments", short: "All", icon: <ListAltIcon size={20} />, match: () => true },
 ] as const;
 
@@ -22,7 +23,7 @@ export function AppointmentList({ appointments }: { appointments: Appointment[] 
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
   const rows = appointments
     .filter(current.match)
-    .sort((a, b) => (tab === "upcoming" ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+    .sort((a, b) => (tab === "upcoming" ? a.scheduledAt.localeCompare(b.scheduledAt) : b.scheduledAt.localeCompare(a.scheduledAt)));
 
   // Phones (below md): a four-column count switcher (equal columns from 360px; under that each fits its label) and one card
   // per appointment on the page background.
@@ -65,48 +66,36 @@ export function AppointmentList({ appointments }: { appointments: Appointment[] 
   );
 }
 
-// Join Meeting (confirmed video calls), then Reschedule (confirmed) or View Details; shared by both layouts.
+// shortcut: video meetings aren't built yet (the backend's meeting endpoint is reserved for later), so rows link to the
+// details page only; add Join Meeting there once the meeting room exists.
 function Actions({ a, phone }: { a: Appointment; phone?: boolean }) {
-  const href = `/advocate/appointments/${a.id}`;
   const size = phone ? "rounded-xl px-3 py-2.5 text-[15px]" : "rounded-lg px-3 py-1.5 text-sm";
   return (
-    <>
-      {a.status === "Confirmed" && a.mode === "Video Call" && (
-        <Link href={href} className={`inline-flex items-center justify-center gap-1.5 bg-brand font-heading font-bold text-white hover:bg-brand-deep ${size}`}>
-          <VideocamIcon size={phone ? 20 : 18} /> Join Meeting
-        </Link>
-      )}
-      {a.status === "Confirmed" ? (
-        <Link href={href} className={`inline-flex items-center justify-center gap-1.5 border-[1.5px] border-brand font-heading font-bold text-brand hover:bg-mint ${size}`}>
-          {!phone && <CalendarMonthIcon size={18} />} Reschedule
-        </Link>
-      ) : (
-        <Link href={href} className={`inline-flex items-center justify-center gap-1.5 border-[1.5px] border-brand font-heading font-bold text-brand hover:bg-mint ${size}`}>
-          {!phone && <VisibilityIcon size={18} />} View Details
-        </Link>
-      )}
-    </>
+    <Link href={`/advocate/appointments/${a.id}`} className={`inline-flex items-center justify-center gap-1.5 border-[1.5px] border-brand font-heading font-bold text-brand hover:bg-mint ${size}`}>
+      {!phone && <VisibilityIcon size={18} />} View Details
+    </Link>
   );
 }
 
 function Row({ a }: { a: Appointment }) {
-  const d = dateParts(a.date);
+  const d = instantParts(a.scheduledAt);
+  const time = `${formatTime(a.scheduledAt)} – ${formatTime(endOf(a.scheduledAt))}`;
   return (
     <li className="border-line md:border-b md:last:border-0">
       {/* Phone card: who and status, a mint date/time strip, then full-width actions. */}
       <div className="rounded-2xl border border-line bg-white p-4 shadow-soft md:hidden">
         {/* On the narrowest phones the chip and the second button drop to their own lines rather than squeeze the name. */}
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-          <Avatar name={a.client.name} photo={a.client.photo} size={56} />
+          <PersonPhoto name={a.clientName} photoUrl={a.clientPhotoUrl} px={56} className="size-14 rounded-full" />
           <div className="min-w-[7.5rem] flex-1">
-            <p className="font-heading text-[17px] font-bold text-navy">{a.client.name}</p>
-            <p className="text-sm text-body">{a.area}</p>
+            <p className="font-heading text-[17px] font-bold text-navy">{a.clientName}</p>
+            <p className="text-sm text-body">{MODE_LABEL[a.mode]}</p>
           </div>
-          <span className="ml-auto"><StatusChip status={a.status} /></span>
+          <span className="ml-auto"><ConsultationChip status={a.status} /></span>
         </div>
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[#eef7f1] px-3 py-2.5 text-sm text-ink">
           <span className="flex items-center gap-1.5 font-semibold text-navy"><TodayIcon size={18} className="text-brand" /> {d.weekday}, {d.month} {d.day}</span>
-          <span className="flex items-center gap-1.5"><ScheduleIcon size={18} className="text-brand" /> {a.start} – {a.end}</span>
+          <span className="flex items-center gap-1.5"><ScheduleIcon size={18} className="text-brand" /> {time}</span>
         </p>
         <div className="mt-3 flex flex-wrap gap-2 *:flex-1 *:whitespace-nowrap">
           <Actions a={a} phone />
@@ -120,15 +109,15 @@ function Row({ a }: { a: Appointment }) {
           <span className="text-sm">{d.weekday}</span>
         </span>
         <span className="flex min-w-[220px] flex-1 items-center gap-3.5">
-          <Avatar name={a.client.name} photo={a.client.photo} size={64} />
+          <PersonPhoto name={a.clientName} photoUrl={a.clientPhotoUrl} px={64} className="size-16 rounded-full" />
           <span className="min-w-0 space-y-0.5">
-            <span className="block font-heading text-[17px] font-bold text-navy">{a.client.name}</span>
-            <span className="flex items-center gap-1.5 text-[13px] text-body"><BalanceIcon size={15} className="text-muted" /> {a.area}</span>
-            <span className="flex items-center gap-1.5 text-[13px] text-ink"><ScheduleIcon size={15} className="text-brand" /> {a.start} – {a.end}</span>
+            <span className="block font-heading text-[17px] font-bold text-navy">{a.clientName}</span>
+            <span className="flex items-center gap-1.5 text-[13px] text-body"><PaidIcon size={15} className="text-muted" /> {MODE_LABEL[a.mode]} · {formatPkr(a.feePkr)}</span>
+            <span className="flex items-center gap-1.5 text-[13px] text-ink"><ScheduleIcon size={15} className="text-brand" /> {time}</span>
           </span>
         </span>
-        <StatusChip status={a.status} />
-        {/* Narrow card (container query): the buttons take their own row, side by side. Wide card: a column on the right. */}
+        <ConsultationChip status={a.status} />
+        {/* Narrow card (container query): the button takes its own row. Wide card: a column on the right. */}
         <span className="flex w-full gap-2 *:flex-1 *:whitespace-nowrap @min-[640px]:w-[150px] @min-[640px]:flex-col">
           <Actions a={a} />
         </span>

@@ -40,47 +40,56 @@ import { APPOINTMENTS, dateParts } from "./appointments-data";
 import { CaseStatusChip } from "./cases";
 import { CLIENT_NOTES, clientDocuments } from "./clients-data";
 import type { Conversation } from "./messages-data";
-import { CLIENTS, type Client, casesForClient, formatSize } from "./sample-data";
+import { type Client, casesForClient, formatSize } from "./sample-data";
+import { PersonPhoto } from "../person-photo";
 import { Avatar, Card, Chip, DocIcon, StatusChip, ViewAll } from "./ui";
 
-// Clients list (no mockup), Client Details (screen 56) and Client Communication & Document Sharing (59). The chat tabs work
-// in the browser; sending, uploading, sharing, downloading and saving notes need a backend and render as in the mockups.
+// Clients list (no mockup), Client Details (screen 56) and Client Communication & Document Sharing (59). The list reads the
+// API; the two detail screens are still sample data.
+// shortcut: the API exposes no client id or client profile to advocates, so Client Details and Client Communication stay on
+// the sample clients (not linked from the list); wire them once a clients API exists. The chat tabs work in the browser;
+// sending, uploading, sharing, downloading and saving notes render as in the mockups.
 
 const th = "px-3 py-2.5 text-left font-semibold whitespace-nowrap text-ink";
 const td = "px-3 py-3 align-middle";
 const viewLink = "inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand px-3 py-1 font-heading text-sm font-bold text-brand hover:bg-mint";
 
-export function ClientTable() {
+export type ClientRow = { name: string; photoUrl?: string | null; consultations: number; matters: number; lastSeen?: string; href: string };
+
+// The clients list is built from the advocate's consultations and matters (see app/advocate/clients/page.tsx); each row
+// opens the latest consultation, or the matter when there is no consultation.
+export function ClientTable({ clients }: { clients: ClientRow[] }) {
   return (
-    <Card icon={<GroupsIcon size={26} />} title={`All Clients (${CLIENTS.length})`}>
-      <div className="overflow-x-auto px-2 pb-2">
-        <table className="w-full min-w-[620px] text-[14px]">
-          <thead className="border-b border-line bg-[#f7faf8]">
-            <tr>
-              {["Client", "City", "Cases", "Client Since", "Action"].map((h) => <th key={h} className={th}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {CLIENTS.map((c) => (
-              <tr key={c.id} className="border-b border-line/70 last:border-0">
-                <td className={td}>
-                  <span className="flex items-center gap-3">
-                    <Avatar name={c.name} photo={c.photo} size={44} />
-                    <span>
-                      <Link href={`/advocate/clients/${c.id}`} className="block font-heading text-[15px] font-bold text-navy hover:text-brand">{c.name}</Link>
-                      <span className="block text-[13px] text-body">{c.clientId}</span>
-                    </span>
-                  </span>
-                </td>
-                <td className={td}>{c.city}</td>
-                <td className={td}>{casesForClient(c.id).length}</td>
-                <td className={`${td} whitespace-nowrap`}>{c.since}</td>
-                <td className={td}><Link href={`/advocate/clients/${c.id}`} className={viewLink}><VisibilityIcon size={18} /> View</Link></td>
+    <Card icon={<GroupsIcon size={26} />} title={`All Clients (${clients.length})`}>
+      {clients.length === 0 ? (
+        <p className="px-5 py-10 text-center text-sm text-muted">No clients yet. Clients appear here once they book a consultation or hire you for a matter.</p>
+      ) : (
+        <div className="overflow-x-auto px-2 pb-2">
+          <table className="w-full min-w-[620px] text-[14px]">
+            <thead className="border-b border-line bg-[#f7faf8]">
+              <tr>
+                {["Client", "Consultations", "Cases", "Last Consultation", "Action"].map((h) => <th key={h} className={th}>{h}</th>)}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {clients.map((c) => (
+                <tr key={c.name} className="border-b border-line/70 last:border-0">
+                  <td className={td}>
+                    <span className="flex items-center gap-3">
+                      <PersonPhoto name={c.name} photoUrl={c.photoUrl} px={44} className="size-11 rounded-full" />
+                      <span className="font-heading text-[15px] font-bold text-navy">{c.name}</span>
+                    </span>
+                  </td>
+                  <td className={td}>{c.consultations}</td>
+                  <td className={td}>{c.matters}</td>
+                  <td className={`${td} whitespace-nowrap`}>{c.lastSeen ?? "—"}</td>
+                  <td className={td}><Link href={c.href} className={viewLink}><VisibilityIcon size={18} /> View</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
@@ -135,7 +144,7 @@ export function ConsultationHistory({ client }: { client: Client }) {
           <table className="w-full min-w-[580px] text-[14px]">
             <thead className="border-b border-line">
               <tr>
-                {["Date", "Time", "Type", "Status", "Actions"].map((h) => <th key={h} className={th}>{h}</th>)}
+                {["Date", "Time", "Type", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -150,7 +159,6 @@ export function ConsultationHistory({ client }: { client: Client }) {
                     </span>
                   </td>
                   <td className={td}><StatusChip status={a.status} /></td>
-                  <td className={td}><Link href={`/advocate/appointments/${a.id}`} className={viewLink}><VisibilityIcon size={18} /> View</Link></td>
                 </tr>
               ))}
             </tbody>

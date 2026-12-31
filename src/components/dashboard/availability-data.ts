@@ -1,7 +1,16 @@
-// Sample working hours for advocate "Ayesha Khan" (screens 41, 57 and 45) until there is an availability API.
+// Weekly working hours (screens 41, 57 and 45) as the API stores them: windows per weekday (dayOfWeek 0 = Monday … 6 =
+// Sunday) with PKT "HH:MM" times, several allowed per day. The editor shows a day as start, end and an optional break, so
+// two windows read as one day with a break between them. A day with three or more windows can't be shown that way; it is
+// kept as it is (read-only) and saved back unchanged.
+import type { AvailabilityWindow } from "@/lib/api/practice";
 import { weekday } from "./calendar-data";
 
-export type Day = { name: string; on: boolean; start: string; end: string; brk: string };
+export type Day = { name: string; on: boolean; start: string; end: string; brk: string; locked?: AvailabilityWindow[] };
+
+export const NO_BREAK = "none";
+const NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+export const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 // Minutes since midnight to "09:00 AM".
 export function clock(min: number) {
@@ -9,26 +18,48 @@ export function clock(min: number) {
   return `${String(h % 12 || 12).padStart(2, "0")}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-export const HOURS = Array.from({ length: 15 }, (_, i) => clock((7 + i) * 60)); // 07:00 AM – 09:00 PM
-export const BREAKS = ["No break", "12:00 PM – 01:00 PM", "01:00 PM – 02:00 PM", "02:00 PM – 03:00 PM"];
+export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
-const weekdayHours = { on: true, start: "09:00 AM", end: "05:00 PM", brk: "01:00 PM – 02:00 PM" };
-const closed = { on: false, start: "09:00 AM", end: "05:00 PM", brk: "No break" };
+/** Hourly times from 07:00 to 22:00, plus any other time a day already uses, as select options. */
+export function hourOptions(extra: string[] = []) {
+  const set = new Set([...Array.from({ length: 16 }, (_, i) => hhmm((7 + i) * 60)), ...extra]);
+  return [...set].sort().map((value) => ({ value, label: clock(toMin(value)) }));
+}
 
-// Monday first, as on screen 41.
-export const WEEK: Day[] = [
-  { name: "Monday", ...weekdayHours },
-  { name: "Tuesday", ...weekdayHours },
-  { name: "Wednesday", ...weekdayHours },
-  { name: "Thursday", ...weekdayHours },
-  { name: "Friday", ...weekdayHours },
-  { name: "Saturday", ...closed },
-  { name: "Sunday", ...closed },
-];
+/** "13:00-14:00" break values; "none" is no break. */
+export const breakLabel = (brk: string) => (brk === NO_BREAK ? "No break" : `Break: ${brk.split("-").map((t) => clock(toMin(t))).join(" – ")}`);
+export const BREAKS = ["12:00-13:00", "13:00-14:00", "14:00-15:00"];
 
-export const SLOTS = ["09:00 AM – 10:00 AM", "10:00 AM – 11:00 AM", "11:00 AM – 12:00 PM", "02:00 PM – 03:00 PM", "03:00 PM – 04:00 PM", "04:00 PM – 05:00 PM"];
+export function fromWindows(windows: AvailabilityWindow[]): Day[] {
+  return NAMES.map((name, i) => {
+    const mine = windows.filter((w) => w.dayOfWeek === i).sort((a, b) => a.start.localeCompare(b.start));
+    if (mine.length === 0) return { name, on: false, start: "09:00", end: "17:00", brk: NO_BREAK };
+    if (mine.length === 1) return { name, on: true, start: mine[0].start, end: mine[0].end, brk: NO_BREAK };
+    if (mine.length === 2) return { name, on: true, start: mine[0].start, end: mine[1].end, brk: `${mine[0].end}-${mine[1].start}` };
+    return { name, on: true, start: mine[0].start, end: mine[mine.length - 1].end, brk: NO_BREAK, locked: mine };
+  });
+}
 
-export const UNAVAILABLE = ["2025-12-25", "2025-12-26", "2026-01-01"];
+/** What's wrong with a day's hours, or null. */
+export function dayProblem(d: Day) {
+  if (!d.on || d.locked) return null;
+  if (d.end <= d.start) return `${d.name}: the end time must be after the start time.`;
+  if (d.brk !== NO_BREAK) {
+    const [from, to] = d.brk.split("-");
+    if (from <= d.start || to >= d.end) return `${d.name}: the break must fall inside the working hours.`;
+  }
+  return null;
+}
 
-// Open for consultations: that weekday is switched on and the date is not blocked.
-export const isOpen = (iso: string, days: Day[] = WEEK, off: string[] = UNAVAILABLE) => days[(weekday(iso) + 6) % 7].on && !off.includes(iso);
+export function toWindows(days: Day[]): AvailabilityWindow[] {
+  return days.flatMap((d, dayOfWeek) => {
+    if (!d.on) return [];
+    if (d.locked) return d.locked;
+    if (d.brk === NO_BREAK) return [{ dayOfWeek, start: d.start, end: d.end }];
+    const [from, to] = d.brk.split("-");
+    return [{ dayOfWeek, start: d.start, end: from }, { dayOfWeek, start: to, end: d.end }];
+  });
+}
+
+/** The windows that cover a calendar day (its weekday). */
+export const windowsOn = (iso: string, windows: AvailabilityWindow[]) => windows.filter((w) => w.dayOfWeek === (weekday(iso) + 6) % 7);

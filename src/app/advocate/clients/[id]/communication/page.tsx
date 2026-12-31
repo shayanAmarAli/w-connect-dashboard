@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { UPCOMING } from "@/components/dashboard/appointments-data";
 import { ChatActivity, ClientChat, ShareDocument } from "@/components/dashboard/clients";
 import { CONVERSATIONS, findConversation } from "@/components/dashboard/messages-data";
 import { casesForClient, findClient } from "@/components/dashboard/sample-data";
@@ -21,7 +20,6 @@ export default async function ClientCommunicationPage({ params }: { params: Prom
   const client = findClient(id);
   const conversation = findConversation(id);
   if (!client || !conversation) notFound();
-  const nextCall = UPCOMING.find((a) => a.client.id === id && a.mode === "Video Call");
   const firstCase = casesForClient(id)[0];
 
   return (
@@ -43,7 +41,7 @@ export default async function ClientCommunicationPage({ params }: { params: Prom
           <QuickActions
             items={[
               { label: "Send Message", href: "#composer", icon: <MailIcon size={24} /> },
-              { label: "Start Video Call", href: nextCall ? `/advocate/appointments/${nextCall.id}` : "/advocate/appointments", icon: <VideocamIcon size={24} /> },
+              { label: "Start Video Call", href: "/advocate/appointments", icon: <VideocamIcon size={24} /> },
               { label: "Share Calendar", href: "/advocate/availability", icon: <CalendarMonthIcon size={24} /> },
               { label: "Share Case Update", href: firstCase ? `/advocate/cases/${firstCase.id}` : "/advocate/cases", icon: <DescriptionIcon size={24} /> },
             ]}

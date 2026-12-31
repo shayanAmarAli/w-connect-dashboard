@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppointmentActions, AppointmentNotes, AppointmentOverview, AppointmentTimeline, CaseDetails, ClientInformation } from "@/components/dashboard/appointments";
-import { APPOINTMENTS, findAppointment } from "@/components/dashboard/appointments-data";
-import { PageBanner, StatusChip } from "@/components/dashboard/ui";
+import { AppointmentActions } from "@/components/dashboard/appointment-actions";
+import { AppointmentNotes, AppointmentOverview, AppointmentTimeline, ClientInformation } from "@/components/dashboard/appointments";
+import { ConsultationChip } from "@/components/dashboard/consultation-status";
+import { PageBanner } from "@/components/dashboard/ui";
 import { CalendarMonthIcon } from "@/components/icons";
+import { getAssignedConsultations } from "@/lib/api/practice";
 
 export const metadata: Metadata = { title: "Appointment Details — WakeelConnect" };
 
-// Every sample appointment gets a prerendered page; other ids are a 404.
-export function generateStaticParams() {
-  return APPOINTMENTS.map((a) => ({ id: a.id }));
-}
-
-// Appointment Details (screen 42).
+// Appointment Details (screen 42). The backend has no single-consultation read for advocates, so this picks the row from
+// the assigned list; an id that isn't one of the advocate's consultations is a 404.
 export default async function AppointmentDetailsPage({ params }: PageProps<"/advocate/appointments/[id]">) {
-  const a = findAppointment((await params).id);
+  const { id } = await params;
+  const a = (await getAssignedConsultations()).find((c) => c.id === id);
   if (!a) notFound();
 
   return (
@@ -25,19 +24,16 @@ export default async function AppointmentDetailsPage({ params }: PageProps<"/adv
         icon={<CalendarMonthIcon size={38} />}
         title="Appointment Details"
         subtitle="View and manage your client appointment."
-        badge={<span className="inline-flex rounded-full bg-white p-1 shadow-soft"><StatusChip status={a.status} /></span>}
+        badge={<span className="inline-flex rounded-full bg-white p-1 shadow-soft"><ConsultationChip status={a.status} /></span>}
       />
       <div className="relative -mt-5 grid grid-cols-1 gap-5 px-5 lg:px-8 xl:grid-cols-[1fr_460px]">
         <div className="flex min-w-0 flex-col gap-5">
           <AppointmentOverview a={a} />
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <ClientInformation a={a} />
-            <CaseDetails a={a} />
-          </div>
+          <ClientInformation a={a} />
           <AppointmentTimeline a={a} />
         </div>
         <div className="flex flex-col gap-5">
-          <AppointmentActions a={a} />
+          <AppointmentActions a={{ id: a.id, status: a.status, mode: a.mode }} />
           <AppointmentNotes />
         </div>
       </div>

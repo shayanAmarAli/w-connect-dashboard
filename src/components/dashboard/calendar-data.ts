@@ -1,18 +1,9 @@
-// Calendar dates and events for the schedule screens: Calendar & Schedule (54), Availability (41), Add Slot (57) and
-// Consultation Booking (45). Dates are yyyy-mm-dd calendar dates handled in UTC, so a day never shifts with the time zone.
-// Consultations come from appointments-data.ts and court dates from the cases in sample-data.ts; only the personal events
-// live here.
-import { APPOINTMENTS, type Status } from "./appointments-data";
-import { CASES } from "./sample-data";
+// Calendar helpers for the schedule screens: Calendar & Schedule (54), Availability (41), Add Slot (57) and Consultation
+// Booking (45). Dates are yyyy-mm-dd calendar days (Pakistan time, from pktDay in src/lib/format.ts) handled in UTC, so a
+// day never shifts with the viewer's time zone. Each page passes "today" from the server, so server and browser agree.
+import type { ConsultationStatus } from "@/lib/api/practice";
 
-// The sample data's "today": mockups 41, 45 and 57 all mark Dec 17, 2025.
-export const TODAY = "2025-12-17";
-
-// shortcut: the sample data covers Dec 2025 – Jan 2026 only, so calendars page between these two months; take the range from the API.
-export const MONTHS = [
-  { year: 2025, month: 11 },
-  { year: 2026, month: 0 },
-];
+export type Month = { year: number; month: number }; // month 0 = January
 
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -27,23 +18,34 @@ export function addDays(iso: string, n: number) {
   return isoOf(d);
 }
 
-export const monthStart = (i: number) => isoOf(new Date(Date.UTC(MONTHS[i].year, MONTHS[i].month, 1)));
-export const monthLabel = (i: number) => fmt(monthStart(i), { month: "long", year: "numeric" });
-export const monthOf = (iso: string) => Math.max(0, MONTHS.findIndex((_, i) => iso.slice(0, 7) === monthStart(i).slice(0, 7)));
-export const FIRST_DAY = monthStart(0);
-export const LAST_DAY = isoOf(new Date(Date.UTC(MONTHS[MONTHS.length - 1].year, MONTHS[MONTHS.length - 1].month + 1, 0)));
+/** "Dec 16, 2025" for a calendar day. */
+export const longDay = (iso: string) => fmt(iso, { month: "short", day: "2-digit", year: "numeric" });
+
+/** The months from `before` months ahead of today's to `after` months after it. */
+export function monthsAround(today: string, before: number, after: number): Month[] {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: before + after + 1 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - before + i, 1));
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
+  });
+}
+
+export const monthStart = (m: Month) => isoOf(new Date(Date.UTC(m.year, m.month, 1)));
+export const monthEnd = (m: Month) => isoOf(new Date(Date.UTC(m.year, m.month + 1, 0)));
+export const monthLabel = (m: Month) => fmt(monthStart(m), { month: "long", year: "numeric" });
+export const monthOf = (iso: string, months: Month[]) => Math.max(0, months.findIndex((m) => iso.slice(0, 7) === monthStart(m).slice(0, 7)));
 
 export type Cell = { iso: string; day: number; inMonth: boolean };
 
 // Whole weeks, Sunday first, with the neighbouring months' days filling the first and last week.
-export function monthCells(i: number): Cell[] {
-  const { year, month } = MONTHS[i];
-  const lead = new Date(Date.UTC(year, month, 1)).getUTCDay();
-  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const start = addDays(monthStart(i), -lead);
+export function monthCells(m: Month): Cell[] {
+  const lead = new Date(Date.UTC(m.year, m.month, 1)).getUTCDay();
+  const days = new Date(Date.UTC(m.year, m.month + 1, 0)).getUTCDate();
+  const start = addDays(monthStart(m), -lead);
   return Array.from({ length: Math.ceil((lead + days) / 7) * 7 }, (_, k) => {
     const iso = addDays(start, k);
-    return { iso, day: utc(iso).getUTCDate(), inMonth: utc(iso).getUTCMonth() === month };
+    return { iso, day: utc(iso).getUTCDate(), inMonth: utc(iso).getUTCMonth() === m.month };
   });
 }
 
@@ -58,45 +60,9 @@ export type CalendarEvent = {
   start?: string; // "10:00 AM"; missing for all-day items
   time?: string;
   who?: string;
-  mode?: "Video Call" | "In-Person";
+  mode?: string;
   where?: string;
   caseTitle?: string;
-  status?: Status;
+  status?: ConsultationStatus;
   href?: string;
 };
-
-// The advocate's own entries. Dec 25 is also one of the unavailable dates on screen 41.
-const PERSONAL: CalendarEvent[] = [
-  { id: "per-1220", date: "2025-12-20", kind: "personal", title: "Chamber Meeting", label: "Chamber meeting", start: "02:00 PM", time: "02:00 PM – 03:00 PM (1 hr)", where: "Chamber (Lahore)" },
-  { id: "per-1225", date: "2025-12-25", kind: "personal", title: "Public Holiday", label: "Quaid-e-Azam Day (holiday)", time: "All day · Quaid-e-Azam Day" },
-];
-
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-// "Dec 30, 2025" (the cases' format) to "2025-12-30".
-function parseDate(s: string) {
-  const [m, d, y] = s.replace(",", "").split(" ");
-  return `${y}-${String(MON.indexOf(m) + 1).padStart(2, "0")}-${d.padStart(2, "0")}`;
-}
-
-const toMinutes = (t?: string) => {
-  if (!t) return -1;
-  const [hm, ap] = t.split(" ");
-  const [h, m] = hm.split(":").map(Number);
-  return (h % 12) * 60 + m + (ap === "PM" ? 720 : 0);
-};
-
-// Cancelled consultations are left off the calendar.
-export const EVENTS: CalendarEvent[] = [
-  ...APPOINTMENTS.filter((a) => a.status !== "Cancelled").map((a): CalendarEvent => ({
-    id: a.id, date: a.date, kind: "consultation", title: "Consultation Session", label: `Consultation with ${a.client.name}`,
-    start: a.start, time: `${a.start} – ${a.end} (${a.minutes} min)`, who: a.client.name, mode: a.mode, status: a.status,
-    href: `/advocate/appointments/${a.id}`,
-  })),
-  ...CASES.flatMap((c): CalendarEvent[] => c.nextHearing ? [{
-    id: `court-${c.id}`, date: parseDate(c.nextHearing), kind: "court", title: "Court Hearing", label: `Court hearing: ${c.title}`,
-    caseTitle: `${c.title} (${c.ref})`, where: c.court, href: `/advocate/cases/${c.id}`,
-  }] : []),
-  ...PERSONAL,
-].sort((a, b) => a.date.localeCompare(b.date) || toMinutes(a.start) - toMinutes(b.start));
-
-export const eventsOn = (iso: string) => EVENTS.filter((e) => e.date === iso);

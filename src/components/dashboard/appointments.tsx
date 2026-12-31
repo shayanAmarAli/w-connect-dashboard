@@ -1,38 +1,33 @@
-import Link from "next/link";
+import { formatPkr, formatTime } from "@/lib/format";
 import {
-  ArrowForwardIcon,
-  BoltIcon,
   CalendarMonthIcon,
-  CallIcon,
-  ChatIcon,
-  CheckIcon,
   CheckCircleIcon,
+  CheckIcon,
   CloseIcon,
   DescriptionIcon,
-  FolderIcon,
   LockIcon,
-  MailIcon,
   MonitorHeartIcon,
+  PaidIcon,
   PauseCircleIcon,
   PersonIcon,
   SaveIcon,
   ScheduleIcon,
   VideocamIcon,
 } from "../icons";
-import { APPOINTMENTS, type Appointment, dateParts, isUpcoming } from "./appointments-data";
-import { findCase } from "./sample-data";
-import { Avatar, Card, StatCard, ViewAll } from "./ui";
+import { PersonPhoto } from "../person-photo";
+import { type Appointment, ConsultationChip, MODE_LABEL, SLOT_MINUTES, endOf, instantParts, isCancelled, isDone, isUpcoming } from "./consultation-status";
+import { Card, StatCard, ViewAll } from "./ui";
 
-// Appointments (screen 35) and Appointment Details (42) parts. Actions that need a backend (join a call, reschedule,
-// cancel, save a note) carry data-pending, so a click explains they are not connected yet.
+// Appointments (screen 35) and Appointment Details (42) parts, from GET /consultations/assigned. The actions card is a
+// client component in appointment-actions.tsx.
 
-export function AppointmentStats() {
-  const count = (f: (a: Appointment) => boolean) => APPOINTMENTS.filter(f).length;
+export function AppointmentStats({ appointments }: { appointments: Appointment[] }) {
+  const count = (f: (a: Appointment) => boolean) => appointments.filter(f).length;
   const stats = [
-    { label: "Total Appointments", value: APPOINTMENTS.length, icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
+    { label: "Total Appointments", value: appointments.length, icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
     { label: "Upcoming", value: count(isUpcoming), icon: <ScheduleIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
-    { label: "Completed", value: count((a) => a.status === "Completed"), icon: <CheckCircleIcon size={30} />, tile: "bg-[#e2f3e9] text-[#137a46]" },
-    { label: "Cancelled", value: count((a) => a.status === "Cancelled"), icon: <PauseCircleIcon size={30} />, tile: "bg-[#fff1df] text-[#f08a00]" },
+    { label: "Completed", value: count(isDone), icon: <CheckCircleIcon size={30} />, tile: "bg-[#e2f3e9] text-[#137a46]" },
+    { label: "Cancelled", value: count(isCancelled), icon: <PauseCircleIcon size={30} />, tile: "bg-[#fff1df] text-[#f08a00]" },
   ];
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
@@ -43,30 +38,27 @@ export function AppointmentStats() {
   );
 }
 
-const ACTIVITY = [
-  { when: "Dec 15, 2025 – 11:20 AM", text: "New appointment request from Usman Ali", status: "Pending", dot: "bg-[#f08a00]", color: "text-[#d97800]" },
-  { when: "Dec 14, 2025 – 03:45 PM", text: "Appointment completed with Sara Ahmed", status: "Completed", dot: "bg-[#14894a]", color: "text-[#137a46]" },
-  { when: "Dec 12, 2025 – 02:10 PM", text: "Client rescheduled appointment", status: "Rescheduled", dot: "bg-[#2563c9]", color: "text-[#2563c9]" },
-];
-
-export function RecentActivity() {
+// The API keeps no activity log, so this lists the latest consultations by date with their current state.
+export function RecentActivity({ appointments }: { appointments: Appointment[] }) {
+  const recent = appointments.toSorted((a, b) => b.scheduledAt.localeCompare(a.scheduledAt)).slice(0, 3);
   return (
     <Card icon={<MonitorHeartIcon size={26} />} title="Recent Activity" action={<ViewAll href="/advocate/notifications" />}>
-      <ul className="px-5 pb-2">
-        {ACTIVITY.map((a) => (
-          <li key={a.when} className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line py-3 text-[14px] last:border-0">
-            <span className="flex w-[190px] items-center gap-3 text-ink">
-              <span aria-hidden className="size-2.5 rounded-full bg-brand" />
-              {a.when}
-            </span>
-            <span className="min-w-0 flex-1 text-ink">{a.text}</span>
-            <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${a.color}`}>
-              <span aria-hidden className={`size-2 rounded-full ${a.dot}`} />
-              {a.status}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {recent.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-muted">No activity yet.</p>
+      ) : (
+        <ul className="px-5 pb-2">
+          {recent.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line py-3 text-[14px] last:border-0">
+              <span className="flex w-[190px] items-center gap-3 text-ink">
+                <span aria-hidden className="size-2.5 rounded-full bg-brand" />
+                {instantParts(a.scheduledAt).long} – {formatTime(a.scheduledAt)}
+              </span>
+              <span className="min-w-0 flex-1 text-ink">{MODE_LABEL[a.mode]} consultation with {a.clientName}</span>
+              <ConsultationChip status={a.status} />
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
@@ -74,8 +66,7 @@ export function RecentActivity() {
 // ——— Appointment Details (42) ———
 
 export function AppointmentOverview({ a }: { a: Appointment }) {
-  const d = dateParts(a.date);
-  const c = a.caseId ? findCase(a.caseId) : undefined;
+  const d = instantParts(a.scheduledAt);
   return (
     <Card icon={<CalendarMonthIcon size={26} />} title="Appointment Overview">
       <div className="flex flex-wrap items-stretch gap-5 px-5 pt-2 pb-5">
@@ -89,23 +80,23 @@ export function AppointmentOverview({ a }: { a: Appointment }) {
             <p className="flex items-start gap-3">
               <ScheduleIcon size={26} className="mt-0.5 text-brand" />
               <span>
-                <span className="block font-heading text-lg font-bold text-navy">{a.start} – {a.end}</span>
-                <span className="text-sm text-body">({a.minutes} Minutes)</span>
+                <span className="block font-heading text-lg font-bold text-navy">{formatTime(a.scheduledAt)} – {formatTime(endOf(a.scheduledAt))}</span>
+                <span className="text-sm text-body">({SLOT_MINUTES} Minutes)</span>
               </span>
             </p>
             <p className="flex items-start gap-3">
               <VideocamIcon size={26} className="mt-0.5 text-brand" />
               <span>
-                <span className="block font-heading text-lg font-bold text-navy">{a.mode === "Video Call" ? "Online Consultation" : "In-Person Consultation"}</span>
-                <span className="text-sm text-body">({a.mode})</span>
+                <span className="block font-heading text-lg font-bold text-navy">{a.mode === "in_person" ? "In-Person Consultation" : "Online Consultation"}</span>
+                <span className="text-sm text-body">({MODE_LABEL[a.mode]})</span>
               </span>
             </p>
           </div>
           <p className="flex items-start gap-3">
-            <FolderIcon size={26} className="mt-0.5 text-brand" />
+            <PaidIcon size={26} className="mt-0.5 text-brand" />
             <span>
-              <span className="block font-heading text-lg font-bold text-navy">{c?.title ?? `${a.area} consultation`}</span>
-              <span className="text-sm text-body">{c ? `Case ${c.ref}` : "No case opened yet"}</span>
+              <span className="block font-heading text-lg font-bold text-navy">{formatPkr(a.feePkr)} consultation fee</span>
+              {a.lawyerSharePkr != null && <span className="text-sm text-body">Your share: {formatPkr(a.lawyerSharePkr)}</span>}
             </span>
           </p>
         </div>
@@ -114,60 +105,37 @@ export function AppointmentOverview({ a }: { a: Appointment }) {
   );
 }
 
+// The API shares the client's name and photo with the advocate, not their contact details.
 export function ClientInformation({ a }: { a: Appointment }) {
   return (
     <Card icon={<PersonIcon size={26} />} title="Client Information">
       <div className="flex items-center gap-5 px-5 pt-2 pb-5">
-        <Avatar name={a.client.name} photo={a.client.photo} size={112} />
-        <div className="min-w-0 space-y-1 text-[14px]">
-          <p className="flex items-center gap-1.5 font-heading text-lg font-bold text-navy">
-            {a.client.name} <CheckCircleIcon size={20} className="text-[#14894a]" />
-          </p>
-          <p className="text-body">Client ID: {a.client.clientId}</p>
-          <p className="flex items-center gap-2 text-ink"><CallIcon size={17} className="text-brand" /> {a.client.phone}</p>
-          <p className="flex items-center gap-2 break-all text-ink"><MailIcon size={17} className="shrink-0 text-brand" /> {a.client.email}</p>
-        </div>
+        <PersonPhoto name={a.clientName} photoUrl={a.clientPhotoUrl} px={112} className="size-28 rounded-full" />
+        <p className="font-heading text-lg font-bold text-navy">{a.clientName}</p>
       </div>
-    </Card>
-  );
-}
-
-export function CaseDetails({ a }: { a: Appointment }) {
-  const c = a.caseId ? findCase(a.caseId) : undefined;
-  return (
-    <Card icon={<FolderIcon size={26} />} title="Case Details">
-      {c ? (
-        <div className="px-5 pt-2 pb-5 text-[15px]">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5">
-            <dt className="font-semibold text-ink">Case Type:</dt>
-            <dd className="text-ink">{c.type}</dd>
-            <dt className="font-semibold text-ink">Court:</dt>
-            <dd className="text-ink">{c.court}</dd>
-            <dt className="font-semibold text-ink">Next Hearing:</dt>
-            <dd className="text-ink">{c.nextHearing ?? "Not scheduled"}</dd>
-          </dl>
-          <Link href={`/advocate/cases/${c.id}`} className="mt-4 inline-flex items-center gap-1.5 font-heading text-sm font-bold text-brand hover:underline">
-            <DescriptionIcon size={18} /> View Case Details <ArrowForwardIcon size={18} />
-          </Link>
-        </div>
-      ) : (
-        <p className="px-5 pt-2 pb-5 text-sm text-body">No case is linked to this appointment yet. A case is opened once you take on the matter.</p>
-      )}
     </Card>
   );
 }
 
 type Step = { label: string; at?: string; state: "done" | "current" | "todo" | "cancelled" };
 
+const CANCELLED_LABEL: Partial<Record<Appointment["status"], string>> = {
+  declined: "Declined",
+  cancelled_by_client: "Cancelled by client",
+  cancelled_by_lawyer: "Cancelled by you",
+  no_show: "No-show",
+  expired: "Expired unpaid",
+};
+
 function timeline(a: Appointment): Step[] {
-  const when = `${dateParts(a.date).long} · ${a.start}`;
-  const booked: Step = { label: "Booked", at: a.bookedAt, state: "done" };
-  if (a.status === "Cancelled") return [booked, { label: "Cancelled", state: "cancelled" }];
+  const when = `${instantParts(a.scheduledAt).long} · ${formatTime(a.scheduledAt)}`;
+  const booked: Step = { label: "Booked", state: "done" };
+  if (isCancelled(a)) return [booked, { label: CANCELLED_LABEL[a.status] ?? "Cancelled", state: "cancelled" }];
   return [
     booked,
-    { label: "Confirmed", at: a.confirmedAt, state: a.confirmedAt ? "done" : "current" },
-    { label: "Upcoming", at: when, state: a.status === "Confirmed" ? "current" : a.status === "Completed" ? "done" : "todo" },
-    { label: "Completed", at: a.status === "Completed" ? `${dateParts(a.date).long} · ${a.end}` : undefined, state: a.status === "Completed" ? "done" : "todo" },
+    { label: "Confirmed", at: a.status === "requested" ? "Awaiting payment" : undefined, state: a.status === "requested" ? "current" : "done" },
+    { label: "Scheduled", at: when, state: a.status === "confirmed" ? "current" : isDone(a) ? "done" : "todo" },
+    { label: "Completed", at: a.status === "completion_requested" ? "Waiting for the client to confirm" : undefined, state: a.status === "completed" ? "done" : a.status === "completion_requested" ? "current" : "todo" },
   ];
 }
 
@@ -191,30 +159,6 @@ export function AppointmentTimeline({ a }: { a: Appointment }) {
           </li>
         ))}
       </ol>
-    </Card>
-  );
-}
-
-// shortcut: join, reschedule and cancel have no backend yet (data-pending shows a notice); wire them to the appointments API
-// (cancel needs a confirm step).
-export function AppointmentActions({ a }: { a: Appointment }) {
-  const outline = "flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand py-3 font-heading text-[15px] font-bold text-navy hover:bg-mint";
-  return (
-    <Card icon={<BoltIcon size={26} />} title="Appointment Actions">
-      <div className="flex flex-col gap-3 px-5 pt-2 pb-5">
-        {a.status === "Confirmed" && a.mode === "Video Call" && (
-          <button type="button" data-pending="Video meetings" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
-            <VideocamIcon size={22} /> Join Video Meeting <ArrowForwardIcon size={20} />
-          </button>
-        )}
-        {isUpcoming(a) && (
-          <>
-            <button type="button" data-pending="Rescheduling" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Reschedule Appointment</button>
-            <button type="button" data-pending="Cancelling appointments" className={outline}><CloseIcon size={20} className="text-brand" /> Cancel Appointment</button>
-          </>
-        )}
-        <Link href="/advocate/messages" className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
-      </div>
     </Card>
   );
 }

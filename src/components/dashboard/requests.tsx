@@ -1,65 +1,43 @@
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
-import {
-  ArrowForwardIcon,
-  BalanceIcon,
-  BoltIcon,
-  CalendarMonthIcon,
-  CallIcon,
-  ChatIcon,
-  CheckCircleIcon,
-  CheckIcon,
-  CloseIcon,
-  DescriptionIcon,
-  GroupsIcon,
-  InboxIcon,
-  InfoIcon,
-  LightbulbIcon,
-  LocationOnIcon,
-  MailIcon,
-  ScheduleIcon,
-  VideocamIcon,
-  VisibilityIcon,
-} from "../icons";
-import { type Appointment, dateParts } from "./appointments-data";
+import type { FeedItem, SentProposal } from "@/lib/api/practice";
+import { formatDateTime, formatPkr, timeAgo } from "@/lib/format";
+import { ArrowForwardIcon, BalanceIcon, CheckCircleIcon, DescriptionIcon, InboxIcon, LightbulbIcon, LocationOnIcon, PaidIcon, ScheduleIcon, SendIcon, VisibilityIcon } from "../icons";
+import { instantParts } from "./consultation-status";
+import { Card, Chip } from "./ui";
 
-import { findCase } from "./sample-data";
-import { Avatar, Card, Chip, StatusChip } from "./ui";
+// Consultation Requests (design-variants B9) and the review page (53), from the backend's brief marketplace: clients post a
+// legal problem (GET /problems/feed shows the open ones, anonymized) and advocates answer with a fee and a note. A client
+// who accepts a proposal opens a matter with that advocate. The proposal form is a client component in proposal-form.tsx.
 
-// Consultation Requests (pending appointments; design-variants B9): the list in Appointments' row style (35), and the
-// full review page New Consultation Request (53). Client-side only for the notes counter.
-
-export function RequestList({ requests }: { requests: Appointment[] }) {
+export function RequestList({ briefs }: { briefs: FeedItem[] }) {
+  const open = briefs.filter((b) => !b.alreadyProposed).length;
   return (
-    <Card icon={<InboxIcon size={26} />} title={`Pending Requests (${requests.length})`}>
-      {requests.length === 0 ? (
-        <p className="px-5 py-10 text-center text-sm text-muted">No pending consultation requests.</p>
+    <Card icon={<InboxIcon size={26} />} title={`Open Requests (${open})`}>
+      {briefs.length === 0 ? (
+        <p className="px-5 py-10 text-center text-sm text-muted">No open client requests right now.</p>
       ) : (
         <ul className="px-3 pb-1">
-          {requests.map((a) => {
-            const d = dateParts(a.date);
+          {briefs.map((b) => {
+            const d = instantParts(b.postedAt);
             return (
-              <li key={a.id} className="@container flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-1 py-3 last:border-0">
+              <li key={b.id} className="@container flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-1 py-3 last:border-0">
                 <span className="flex w-[68px] shrink-0 flex-col items-center rounded-xl bg-[#eef7f1] py-2 leading-tight text-navy">
                   <span className="text-sm font-semibold">{d.month}</span>
                   <span className="font-heading text-2xl font-extrabold">{d.day}</span>
                   <span className="text-sm">{d.weekday}</span>
                 </span>
-                <span className="flex min-w-[220px] flex-1 items-center gap-3.5">
-                  <Avatar name={a.client.name} photo={a.client.photo} size={64} />
-                  <span className="min-w-0 space-y-0.5">
-                    <span className="block font-heading text-[17px] font-bold text-navy">{a.client.name}</span>
-                    <span className="flex items-center gap-1.5 text-[13px] text-body"><BalanceIcon size={15} className="text-muted" /> {a.area}</span>
-                    <span className="flex items-center gap-1.5 text-[13px] text-ink"><ScheduleIcon size={15} className="text-brand" /> {a.start} – {a.end}</span>
-                    <span className="block text-[13px] text-body">Received {a.bookedAt}</span>
+                <span className="min-w-[220px] flex-1 space-y-0.5">
+                  <span className="block font-heading text-[17px] font-bold text-navy">{b.title}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-body">
+                    <span className="flex items-center gap-1.5"><BalanceIcon size={15} className="text-muted" /> {b.specialization}</span>
+                    <span className="flex items-center gap-1.5"><LocationOnIcon size={15} className="text-muted" /> {b.city}</span>
                   </span>
+                  <span className="block text-[13px] text-body">Posted {timeAgo(b.postedAt)}</span>
                 </span>
-                <StatusChip status={a.status} />
+                {b.alreadyProposed ? <Chip tone="green" icon={<CheckCircleIcon size={16} />}>Proposal Sent</Chip> : <Chip tone="amber">New</Chip>}
                 {/* Full width when the card is too narrow for one row (container query); the label never wraps. */}
                 <span className="flex w-full flex-col gap-2 @min-[640px]:w-auto">
-                  <Link href={`/advocate/requests/${a.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
+                  <Link href={`/advocate/requests/${b.id}`} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
                     <VisibilityIcon size={18} /> Review Request
                   </Link>
                 </span>
@@ -72,130 +50,69 @@ export function RequestList({ requests }: { requests: Appointment[] }) {
   );
 }
 
-// ——— New Consultation Request (53) ———
+const PROPOSAL_STATUS: Record<SentProposal["status"], { tone: "amber" | "green" | "red" | "blue"; label: string }> = {
+  awaiting_client: { tone: "amber", label: "Awaiting Client" },
+  accepted: { tone: "green", label: "Accepted" },
+  declined: { tone: "red", label: "Declined" },
+  withdrawn: { tone: "blue", label: "Withdrawn" },
+};
 
-export function RequestClient({ a }: { a: Appointment }) {
-  const c = a.client;
+export function ProposalStatus({ status }: { status: SentProposal["status"] }) {
+  const s = PROPOSAL_STATUS[status] ?? { tone: "amber", label: status };
+  return <Chip tone={s.tone}>{s.label}</Chip>;
+}
+
+export function SentProposals({ proposals }: { proposals: SentProposal[] }) {
   return (
-    <Card icon={<GroupsIcon size={26} />} title="Client Information">
-      <div className="flex flex-wrap items-center gap-5 px-5 pt-2 pb-5">
-        <Avatar name={c.name} photo={c.photo} size={128} />
-        <div className="min-w-[200px] flex-1 space-y-1.5 text-[15px] text-ink">
-          <p className="flex items-center gap-1.5 font-heading text-xl font-bold text-navy">
-            {c.name} <CheckCircleIcon size={22} className="text-[#14894a]" />
-          </p>
-          <p className="flex items-center gap-2 break-all"><MailIcon size={18} className="shrink-0 text-brand" /> {c.email}</p>
-          <p className="flex items-center gap-2"><CallIcon size={18} className="text-brand" /> {c.phone}</p>
-          <p className="flex items-center gap-2"><LocationOnIcon size={18} className="text-brand" /> {c.city}, Pakistan</p>
-        </div>
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Chip tone="green" icon={<span aria-hidden className="size-2 rounded-full bg-[#14894a]" />}>New Request</Chip>
-          <p className="flex items-start gap-2 text-sm text-ink">
-            <ScheduleIcon size={20} className="shrink-0 text-brand" />
-            <span>Received<br />{a.bookedAt}</span>
-          </p>
-        </div>
-      </div>
+    <Card icon={<SendIcon size={26} />} title={`Sent Proposals (${proposals.length})`}>
+      {proposals.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-muted">You haven&apos;t sent any proposals yet.</p>
+      ) : (
+        <ul className="px-5 pb-2">
+          {proposals.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line py-3 text-[14px] last:border-0">
+              <span className="min-w-[200px] flex-1 font-heading font-bold text-navy">{p.problemTitle}</span>
+              <span className="text-ink">{formatPkr(p.feePkr)}</span>
+              <span className="w-[170px] text-body">{formatDateTime(p.sentAt)}</span>
+              <ProposalStatus status={p.status} />
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
 
-export function ConsultationDetails({ a }: { a: Appointment }) {
-  const d = dateParts(a.date);
-  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(`${a.date}T00:00:00Z`));
+// ——— Request review (53) ———
+
+export function BriefDetails({ brief }: { brief: FeedItem }) {
   const cols = [
-    { icon: <CalendarMonthIcon size={24} />, label: "Date", value: d.long, note: `(${weekday})` },
-    { icon: <ScheduleIcon size={24} />, label: "Time", value: `${a.start} – ${a.end}`, note: `(${a.minutes} Minutes)` },
-    {
-      icon: a.mode === "Video Call" ? <VideocamIcon size={24} /> : <LocationOnIcon size={24} />,
-      label: "Type",
-      value: a.mode,
-      note: a.mode === "Video Call" ? <Chip tone="blue">Online</Chip> : null,
-    },
+    { icon: <BalanceIcon size={24} />, label: "Area of Law", value: brief.specialization },
+    { icon: <LocationOnIcon size={24} />, label: "City", value: brief.city },
+    { icon: <PaidIcon size={24} />, label: "Client's Budget", value: brief.budget },
   ];
   return (
-    <Card icon={<BalanceIcon size={26} />} title="Consultation Details">
-      <div className="grid grid-cols-1 gap-4 px-5 pt-2 pb-5 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
-        {cols.map((col) => (
-          <div key={col.label} className="flex items-start gap-3 sm:px-4 sm:first:pl-0">
-            <span className="mt-0.5 text-brand">{col.icon}</span>
-            <div className="text-[15px] text-ink">
-              <p className="text-body">{col.label}</p>
-              <p className="font-heading font-bold text-navy">{col.value}</p>
-              <div className="mt-0.5 text-sm">{col.note}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
-
-// Only when the request belongs to an existing case; a first consultation has none yet.
-export function RequestCaseDetails({ a }: { a: Appointment }) {
-  const c = a.caseId ? findCase(a.caseId) : undefined;
-  if (!c) return null;
-  return (
-    <Card icon={<DescriptionIcon size={26} />} title="Case Details">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-8 px-5 pt-1 pb-4 text-[15px] text-ink [&>*]:border-b [&>*]:border-line [&>*]:py-2.5 [&>:nth-last-child(-n+2)]:border-0">
-        <dt>Case Type:</dt>
-        <dd>{c.type}</dd>
-        <dt>Case Reference:</dt>
-        <dd><Link href={`/advocate/cases/${c.id}`} className="text-brand hover:underline">{c.ref}</Link></dd>
-        <dt>Description:</dt>
-        <dd>{c.summary}</dd>
-      </dl>
-    </Card>
-  );
-}
-
-// shortcut: Accept, Decline and Suggest Another Time have no backend (data-pending shows a notice); wire them to the
-// appointments API (each with a confirm step, and a slot picker for Suggest Another Time).
-export function TakeAction() {
-  const tile = "flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-4 text-center font-heading text-[15px] leading-tight font-bold";
-  return (
-    <Card icon={<BoltIcon size={26} />} title="Take Action">
-      <div className="flex flex-col gap-3 px-5 pt-2 pb-5">
-        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
-          <button type="button" data-pending="Accepting requests" className={`${tile} bg-brand text-white hover:bg-brand-deep`}>
-            <CheckIcon size={28} /> Accept Request
-          </button>
-          <button type="button" data-pending="Declining requests" className={`${tile} border-[1.5px] border-[#e98b8b] bg-[#fdf1f1] text-[#c62828] hover:bg-[#fdeaea]`}>
-            <CloseIcon size={28} /> Decline Request
-          </button>
-          <button type="button" data-pending="Suggesting times" className={`${tile} border-[1.5px] border-brand text-navy hover:bg-mint`}>
-            <CalendarMonthIcon size={28} className="text-brand" /> Suggest Another Time
-          </button>
+    <>
+      <Card icon={<DescriptionIcon size={26} />} title={brief.title}>
+        <div className="px-5 pt-2 pb-5 text-[15px] text-ink">
+          <p>{brief.summary}</p>
+          <p className="mt-3 flex items-center gap-2 text-sm text-body"><ScheduleIcon size={18} className="text-brand" /> Posted {formatDateTime(brief.postedAt)}</p>
         </div>
-        <Link href="/advocate/messages" className="flex w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand py-3 font-heading text-[16px] font-bold text-navy hover:bg-mint">
-          <ChatIcon size={22} className="text-brand" /> Message Client
-        </Link>
-      </div>
-    </Card>
-  );
-}
-
-const NOTE_MAX = 500;
-
-// shortcut: the note is not sent (no backend); send it with the Accept/Decline/Suggest action when that is wired.
-export function RequestNotes() {
-  const [note, setNote] = useState("");
-  return (
-    <Card icon={<InfoIcon size={26} />} title="Additional Notes (Optional)">
-      <div className="px-5 pt-2 pb-4">
-        <label htmlFor="request-note" className="sr-only">Note for the client</label>
-        <textarea
-          id="request-note"
-          rows={4}
-          maxLength={NOTE_MAX}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Add a note for the client..."
-          className="w-full resize-y rounded-xl border border-line px-4 py-3 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
-        />
-        <p className="mt-1 text-right text-sm text-body" aria-live="polite">{note.length} / {NOTE_MAX}</p>
-      </div>
-    </Card>
+      </Card>
+      <Card icon={<BalanceIcon size={26} />} title="Request Details">
+        <div className="grid grid-cols-1 gap-4 px-5 pt-2 pb-5 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line">
+          {cols.map((col) => (
+            <div key={col.label} className="flex items-start gap-3 sm:px-4 sm:first:pl-0">
+              <span className="mt-0.5 text-brand">{col.icon}</span>
+              <div className="text-[15px] text-ink">
+                <p className="text-body">{col.label}</p>
+                <p className="font-heading font-bold text-navy">{col.value}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
   );
 }
 
@@ -205,9 +122,9 @@ export function QuickTip() {
       <LightbulbIcon size={34} className="shrink-0 text-brand" />
       <div>
         <h2 className="font-heading text-lg font-bold text-navy">Quick Tip</h2>
-        <p className="mt-1 text-[15px] text-ink">You can suggest an alternative time if you are unavailable at the requested slot.</p>
-        <Link href="/advocate/availability" className="mt-3 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand bg-white/70 px-5 py-2 font-heading text-sm font-bold text-brand hover:bg-white">
-          Learn More <ArrowForwardIcon size={18} />
+        <p className="mt-1 text-[15px] text-ink">Explain briefly how you would handle the matter and what your fee covers. The client compares proposals before choosing an advocate.</p>
+        <Link href="/advocate/profile" className="mt-3 inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-brand bg-white/70 px-5 py-2 font-heading text-sm font-bold text-brand hover:bg-white">
+          Review Your Profile <ArrowForwardIcon size={18} />
         </Link>
       </div>
     </section>

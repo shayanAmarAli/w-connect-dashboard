@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { AssignedMatter } from "@/lib/api/practice";
+import { formatDate, formatPkr, formatTime } from "@/lib/format";
 import {
   AccountBalanceWalletIcon,
   BalanceIcon,
@@ -8,123 +10,139 @@ import {
   FolderIcon,
   ScheduleIcon,
   StarIcon,
-  VideocamIcon,
 } from "../icons";
-import { UPCOMING, dateParts } from "./appointments-data";
+import { PersonPhoto } from "../person-photo";
+import { type Appointment, ConsultationChip, MODE_LABEL, instantParts } from "./consultation-status";
+import { Card, Chip, StatCard, ViewAll } from "./ui";
 
-import { CASES } from "./sample-data";
-import { Avatar, Card, Chip, StatCard, StatusChip, ViewAll } from "./ui";
+// Advocate dashboard home (screen 31), from the API: consultations, matters, the wallet and the public listing. The
+// mockup's month-on-month trends have no API behind them and are left out.
 
-// Advocate dashboard home (screen 31). Sample data copied from the mockup.
+export type HomeStats = { appointments: number; activeCases: number; balancePkr: number | null; rating: number | null };
 
-const STATS = [
-  { label: "Total Appointments", value: "24", trend: "+12%", icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e2f3e9] text-brand", trendColor: "text-[#14894a]" },
-  { label: "Pending Cases", value: "8", trend: "+1%", icon: <FolderIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]", trendColor: "text-[#14894a]" },
-  { label: "Total Earnings", value: "PKR 125,000", trend: "+8%", icon: <AccountBalanceWalletIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]", trendColor: "text-[#14894a]" },
-  { label: "Average Rating", value: "4.8", trend: "+0.2", icon: <StarIcon size={30} />, tile: "bg-[#fff4d9] text-[#e0a100]", trendColor: "text-[#c98a00]" },
-];
-
-export function StatRow() {
+export function StatRow({ stats }: { stats: HomeStats }) {
+  const cards = [
+    { label: "Total Appointments", value: String(stats.appointments), icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
+    { label: "Active Cases", value: String(stats.activeCases), icon: <FolderIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
+    { label: "Available Balance", value: stats.balancePkr === null ? "—" : formatPkr(stats.balancePkr), icon: <AccountBalanceWalletIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
+    { label: "Average Rating", value: stats.rating === null ? "—" : stats.rating.toFixed(1), icon: <StarIcon size={30} />, tile: "bg-[#fff4d9] text-[#e0a100]" },
+  ];
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-      {STATS.map((s) => (
-        <StatCard key={s.label} icon={s.icon} tile={s.tile} label={s.label} value={s.value} trend={s.trend} trendClass={s.trendColor} />
+      {cards.map((s) => (
+        <StatCard key={s.label} icon={s.icon} tile={s.tile} label={s.label} value={s.value} />
       ))}
     </div>
   );
 }
 
-// The next three upcoming appointments from the shared sample list (soonest first).
-export function UpcomingAppointments() {
+// The next three upcoming consultations (soonest first).
+// shortcut: no Join button; video meetings aren't built yet, so rows open the details page.
+export function UpcomingAppointments({ appointments }: { appointments: Appointment[] }) {
   return (
     <Card icon={<CalendarMonthIcon size={26} />} title="Upcoming Appointments" action={<ViewAll href="/advocate/appointments" />}>
-      <ul className="px-4 pb-2">
-        {UPCOMING.slice(0, 3).map((a) => {
-          const d = dateParts(a.date);
-          return (
-            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-3 last:border-0">
-              <span className="flex w-[124px] shrink-0 items-center gap-2.5 rounded-xl bg-[#eef7f1] px-3 py-2 text-[13px] leading-tight text-ink">
-                <ScheduleIcon size={20} className="text-brand" />
-                <span>{d.weekday}, {d.month} {d.day}<br />{a.start}</span>
-              </span>
-              <span className="flex min-w-[180px] flex-1 items-center gap-3">
-                <Avatar name={a.client.name} photo={a.client.photo} size={48} />
-                <span className="min-w-0">
-                  <span className="block font-heading text-[15px] font-bold text-navy">{a.client.name}</span>
-                  <span className="block text-[13px] text-body">{a.area} • Consultation</span>
+      {appointments.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-muted">No upcoming appointments.</p>
+      ) : (
+        <ul className="px-4 pb-2">
+          {appointments.map((a) => {
+            const d = instantParts(a.scheduledAt);
+            return (
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-3 last:border-0">
+                <span className="flex w-[124px] shrink-0 items-center gap-2.5 rounded-xl bg-[#eef7f1] px-3 py-2 text-[13px] leading-tight text-ink">
+                  <ScheduleIcon size={20} className="text-brand" />
+                  <span>{d.weekday}, {d.month} {d.day}<br />{formatTime(a.scheduledAt)}</span>
                 </span>
-              </span>
-              <StatusChip status={a.status} />
-              <span className="flex gap-2">
-                {a.status === "Confirmed" && a.mode === "Video Call" && (
-                  <Link href={`/advocate/appointments/${a.id}`} className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
-                    <VideocamIcon size={18} /> Join
-                  </Link>
-                )}
+                <span className="flex min-w-[180px] flex-1 items-center gap-3">
+                  <PersonPhoto name={a.clientName} photoUrl={a.clientPhotoUrl} px={48} className="size-12 rounded-full" />
+                  <span className="min-w-0">
+                    <span className="block font-heading text-[15px] font-bold text-navy">{a.clientName}</span>
+                    <span className="block text-[13px] text-body">{MODE_LABEL[a.mode]} • Consultation</span>
+                  </span>
+                </span>
+                <ConsultationChip status={a.status} />
                 <Link href={`/advocate/appointments/${a.id}`} className="rounded-lg border-[1.5px] border-brand px-3.5 py-1.5 font-heading text-sm font-bold text-brand hover:bg-mint">
                   View
                 </Link>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Card>
   );
 }
 
-const CASE_TONE = { "In Progress": "blue", Pending: "amber", "On Hold": "orange", Resolved: "green" } as const;
+const MATTER_CHIP: Record<AssignedMatter["status"], { tone: "blue" | "amber" | "green" | "orange"; label: string }> = {
+  active: { tone: "blue", label: "Active" },
+  closure_requested: { tone: "amber", label: "Closure Requested" },
+  completed: { tone: "green", label: "Completed" },
+  closed: { tone: "orange", label: "Closed" },
+};
 
-export function RecentCases() {
+// The three most recently opened matters.
+export function RecentCases({ matters }: { matters: AssignedMatter[] }) {
   const th = "px-3 py-2.5 text-left font-semibold whitespace-nowrap text-ink";
   const td = "px-3 py-3";
   return (
     <Card icon={<BalanceIcon size={26} />} title="Recent Cases" action={<ViewAll href="/advocate/cases" />}>
-      <div className="overflow-x-auto px-2 pb-2">
-        <table className="w-full min-w-[540px] text-[14px]">
-          <thead className="border-b border-line bg-[#f7faf8]">
-            <tr>
-              {["Case ID", "Case Title", "Status", "Last Update", "Action"].map((h) => <th key={h} className={th}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {CASES.slice(0, 3).map((c) => (
-              <tr key={c.id} className="border-b border-line/70 last:border-0">
-                <td className={`${td} whitespace-nowrap`}>{c.ref}</td>
-                <td className={td}>{c.title}</td>
-                <td className={td}><Chip tone={CASE_TONE[c.status]}>{c.status}</Chip></td>
-                <td className={`${td} whitespace-nowrap`}>{c.lastUpdate.split(" · ")[0]}</td>
-                <td className={td}>
-                  <Link href={`/advocate/cases/${c.id}`} className="rounded-lg border-[1.5px] border-brand px-3 py-1 font-heading text-sm font-bold text-brand hover:bg-mint">View</Link>
-                </td>
+      {matters.length === 0 ? (
+        <p className="px-5 py-8 text-center text-sm text-muted">No cases yet. A case opens when a client accepts your proposal.</p>
+      ) : (
+        <div className="overflow-x-auto px-2 pb-2">
+          <table className="w-full min-w-[540px] text-[14px]">
+            <thead className="border-b border-line bg-[#f7faf8]">
+              <tr>
+                {["Case Title", "Client", "Status", "Opened", "Action"].map((h) => <th key={h} className={th}>{h}</th>)}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {matters.map((m) => {
+                const chip = MATTER_CHIP[m.status] ?? { tone: "blue", label: m.status };
+                return (
+                  <tr key={m.id} className="border-b border-line/70 last:border-0">
+                    <td className={td}>{m.title}</td>
+                    <td className={td}>{m.clientName}</td>
+                    <td className={td}><Chip tone={chip.tone}>{chip.label}</Chip></td>
+                    <td className={`${td} whitespace-nowrap`}>{formatDate(m.openedAt)}</td>
+                    <td className={td}>
+                      <Link href={`/advocate/cases/${m.id}`} className="rounded-lg border-[1.5px] border-brand px-3 py-1 font-heading text-sm font-bold text-brand hover:bg-mint">View</Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
 
-export function ProfileCard({ name, photo }: { name: string; photo: string }) {
+// `listing` is the advocate's public profile, null until the application is approved.
+export function ProfileCard({ name, photoUrl, clients, listing }: { name: string; photoUrl?: string | null; clients: number; listing: { rating: number; years: number; verified: boolean } | null }) {
   return (
     <section className="relative overflow-hidden rounded-2xl border border-line bg-linear-to-br from-[#f2f9f5] to-[#ddf0e5] p-5 shadow-soft">
       <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute -top-10 -right-10 size-48 text-white/50"><circle cx="100" cy="100" r="100" fill="currentColor" /></svg>
       <div className="relative flex items-center gap-4">
         <span className="relative shrink-0">
-          <Avatar name={name} photo={photo} size={104} />
-          <CheckCircleIcon size={26} className="absolute right-0 bottom-1 rounded-full bg-white text-[#14894a]" />
+          <PersonPhoto name={name} photoUrl={photoUrl} px={104} className="size-[104px] rounded-full" />
+          {listing?.verified && <CheckCircleIcon size={26} className="absolute right-0 bottom-1 rounded-full bg-white text-[#14894a]" />}
         </span>
         <div>
           <h2 className="font-heading text-2xl font-bold text-navy">{name}</h2>
           <p className="text-[15px] text-ink">Advocate</p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#d4eedd] px-3 py-1 text-sm font-semibold text-[#137a46]">
-            <CheckCircleIcon size={16} /> Verified
-          </span>
+          {listing?.verified ? (
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#d4eedd] px-3 py-1 text-sm font-semibold text-[#137a46]">
+              <CheckCircleIcon size={16} /> Verified
+            </span>
+          ) : (
+            <Link href="/advocate/verification" className="mt-2 inline-flex rounded-full bg-[#fff1df] px-3 py-1 text-sm font-semibold text-[#c25e00] hover:underline">Verification pending</Link>
+          )}
         </div>
       </div>
       <dl className="relative mt-5 grid grid-cols-3 divide-x divide-line text-center">
-        {[["248+", "Clients"], ["4.8", "Rating"], ["5 Years", "Experience"]].map(([v, l]) => (
+        {[[String(clients), "Clients"], [listing ? listing.rating.toFixed(1) : "—", "Rating"], [listing ? `${listing.years} Years` : "—", "Experience"]].map(([v, l]) => (
           <div key={l}>
             <dt className="sr-only">{l}</dt>
             <dd className="flex items-center justify-center gap-1 font-heading text-xl font-extrabold text-navy">
