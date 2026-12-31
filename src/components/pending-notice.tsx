@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-// Actions that need the backend (send, save, upload, download, accept, pay…) carry a `data-pending` attribute. Clicking
-// one shows this short, honest notice instead of doing nothing, and never a fake success. Remove the attribute from a
-// control once it is wired to the API.
+// Actions the backend doesn't offer yet carry a `data-pending` attribute. Clicking one shows this short, honest notice
+// instead of doing nothing, and never a fake success. Remove the attribute from a control once it is wired to the API.
 export function PendingNotice() {
   const [message, setMessage] = useState<string | null>(null);
 
@@ -15,7 +14,7 @@ export function PendingNotice() {
       if (!el) return;
       e.preventDefault();
       const name = el.getAttribute("data-pending") || el.getAttribute("aria-label") || el.textContent?.trim() || "This action";
-      setMessage(`${name} isn't connected yet. It will work once the WakeelConnect backend is live.`);
+      setMessage(`${name} isn't available yet. It will work once WakeelConnect adds it.`);
       clearTimeout(timer);
       timer = setTimeout(() => setMessage(null), 4000);
     };

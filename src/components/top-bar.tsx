@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ExpandMoreIcon, HomeIcon, LanguageIcon, NotificationsIcon } from "./icons";
+import { PersonPhoto } from "./person-photo";
 import { SITE } from "./site-url";
 
 // Dashboard top bar from the mockups: the website's logo and nav (links go to the website, a separate project), then the
@@ -13,9 +14,10 @@ const NAV = [
   { label: "Blogs", href: "/blogs" },
 ];
 
-type Account = { name: string; role: string; photo: string; notifications: number; profileHref: string; notificationsHref: string };
+export type Account = { name: string; role: string; photoUrl?: string | null; notifications: number; profileHref: string; notificationsHref: string };
 
-export function TopBar({ account }: { account: Account }) {
+// Without `account` (while the signed-in user loads) the bell and user chip are left out.
+export function TopBar({ account }: { account?: Account }) {
   return (
     <header className="relative z-20 bg-white">
       {/* The bar's rounded bottom-right corner with green behind it, running into the page banner's right-edge crescent
@@ -62,23 +64,29 @@ export function TopBar({ account }: { account: Account }) {
               </li>
             </ul>
           </details>
-          <Link href={account.notificationsHref} aria-label={`Notifications, ${account.notifications} unread`} className="relative flex size-10 items-center justify-center rounded-full text-brand hover:bg-mint">
-            <NotificationsIcon size={24} />
-            <span aria-hidden className="absolute top-0.5 right-0.5 flex size-[18px] items-center justify-center rounded-full bg-[#e5342c] text-[10px] font-bold text-white ring-2 ring-white">
-              {account.notifications}
-            </span>
-          </Link>
-          <span aria-hidden className="hidden h-9 w-px bg-line sm:block" />
-          {/* The mockup's chevron implies an account menu, which isn't designed yet; for now this links to the profile. */}
-          <Link href={account.profileHref} className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 hover:bg-mint xl:mr-14">
-            <Image src={account.photo} alt="" width={40} height={40} sizes="40px" className="size-10 rounded-full object-cover" />
-            <span className="hidden leading-tight sm:block">
-              <span className="flex items-center gap-0.5 font-heading text-sm font-bold text-ink">
-                {account.name} <ExpandMoreIcon size={16} />
-              </span>
-              <span className="block text-xs text-muted">{account.role}</span>
-            </span>
-          </Link>
+          {account && (
+            <>
+              <Link href={account.notificationsHref} aria-label={`Notifications, ${account.notifications} unread`} className="relative flex size-10 items-center justify-center rounded-full text-brand hover:bg-mint">
+                <NotificationsIcon size={24} />
+                {account.notifications > 0 && (
+                  <span aria-hidden className="absolute top-0.5 right-0.5 flex size-[18px] items-center justify-center rounded-full bg-[#e5342c] text-[10px] font-bold text-white ring-2 ring-white">
+                    {account.notifications > 99 ? "99+" : account.notifications}
+                  </span>
+                )}
+              </Link>
+              <span aria-hidden className="hidden h-9 w-px bg-line sm:block" />
+              {/* The mockup's chevron implies an account menu, which isn't designed yet; for now this links to the profile. */}
+              <Link href={account.profileHref} className="flex items-center gap-2.5 rounded-full py-1 pr-2 pl-1 hover:bg-mint xl:mr-14">
+                <PersonPhoto name={account.name} photoUrl={account.photoUrl} px={40} className="size-10 rounded-full" />
+                <span className="hidden leading-tight sm:block">
+                  <span className="flex items-center gap-0.5 font-heading text-sm font-bold text-ink">
+                    {account.name} <ExpandMoreIcon size={16} />
+                  </span>
+                  <span className="block text-xs text-muted">{account.role}</span>
+                </span>
+              </Link>
+            </>
+          )}
           {/* Below xl the website nav doesn't fit, so it moves into this menu (not in the mockup). */}
           <details className="group relative xl:hidden">
             <summary aria-label="Website menu" className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full border border-line text-ink [&::-webkit-details-marker]:hidden">

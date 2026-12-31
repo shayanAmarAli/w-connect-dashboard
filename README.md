@@ -16,18 +16,34 @@ Where the mockups offer several designs, the chosen version is listed in
 `website-dashboard-design/docs/design-variants.md`.
 
 `NEXT_PUBLIC_SITE_URL` sets the website's address for those links (default `http://localhost:3200`).
+`WAKEEL_API_URL` sets the backend (`wakeel-connect-backend`) base URL (default `http://localhost:8080/api/v1`).
+
+## Login and API
+
+- **Login:** `/login` signs in with the backend's email and password login (signup and password reset stay on the website).
+  The session is the backend's tokens in httpOnly cookies, with the same names as the website, so on one host a login on
+  either app signs in to both. Lawyers land on `/advocate`, everyone else on `/client`. Demo logins (dev backend, password
+  `wakeel123`): `ayesha@demo.wakeelconnect.com` (advocate), `sara@demo.wakeelconnect.com` (client).
+- **Data:** pages read the API in Server Components; writes are Server Actions. The browser never calls the backend.
+  `src/proxy.ts` sends signed-out visitors to `/login` and refreshes an expired access token.
+- **Without an API yet:** Reports & Analytics, Favorites, Help & Support, client details, the advocate's own booking form,
+  notification and language preferences, two-factor login, video meetings and a few file actions. These keep sample data
+  or show an "isn't available yet" notice; each is marked in the code with a `// shortcut:` comment.
 
 ## Structure
 
 ```
 src/app/advocate/                       advocate dashboard: every screen 31–60 (see the route list below)
 src/app/client/                         client dashboard: every screen 12–30
+src/lib/api/                            backend client (http.ts) and one module per area: response types and reads
+src/lib/session.ts                      login cookies, the signed-in user, authed() for reads, withAuth() for actions
+src/proxy.ts                            login redirect and access-token refresh for /advocate and /client
+src/components/*/…-actions.ts           Server Actions (writes), one file per area
 src/components/top-bar.tsx              logo, website nav, bell, signed-in user
 src/components/dashboard/ui.tsx         shared parts: page banner, card, chips, stat card, quick actions, tips, Need Help?
 src/components/dashboard/sidebar.tsx    grouped sidebar for both dashboards; footer.tsx is the slim footer
 src/components/dashboard/*.tsx          advocate feature components (one file per feature)
-src/components/dashboard/*-data.ts      advocate sample data: sample-data (clients, cases, documents), appointments,
-                                        messages, notifications, payouts, reviews, availability, calendar
+src/components/dashboard/*-data.ts      sample data still used where the API has no equivalent
 src/components/client/                  client feature components and client-data.ts
 src/components/icons.tsx                Material Symbols Rounded, inline SVG
 public/images/                          generated banner photo, portraits (people/), support figure (support/)
@@ -45,7 +61,7 @@ public/images/                          generated banner photo, portraits (peopl
 | Money | `/advocate/earnings`, `/advocate/earnings/history`, `/advocate/payouts`, `/advocate/payouts/withdraw` (→ `/confirm` → `/done`) |
 | Account | `/advocate/profile`, `/advocate/reviews`, `/advocate/verification` (→ KYC `/submit`, `/status`, `/resubmit`), `/advocate/settings`, `/advocate/settings/notifications` |
 
-**Client routes** (signed-in client: Hassan Raza):
+**Client routes:**
 
 | Area | Routes |
 |---|---|
@@ -58,6 +74,4 @@ public/images/                          generated banner photo, portraits (peopl
 
 ## Not built yet
 
-- **No login or API:** everything runs on sample data. Actions that need a backend render as designed but do nothing yet;
-  each is marked in the code with a `// shortcut:` comment.
 - **Official logos still needed:** JazzCash, Easypaisa, PayFast, HBL and WhatsApp. They're shown as text with a generic icon.

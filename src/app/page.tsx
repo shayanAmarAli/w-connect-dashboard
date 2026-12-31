@@ -1,6 +1,16 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { homeFor, requireUser } from "@/lib/session";
 
-// No login yet: open the advocate dashboard.
+// Opens the signed-in user's dashboard (advocate for lawyers, client otherwise), or the login page.
 export default function Home() {
-  redirect("/advocate");
+  return (
+    <Suspense>
+      <ToDashboard />
+    </Suspense>
+  );
+}
+
+async function ToDashboard(): Promise<never> {
+  redirect(homeFor(await requireUser()));
 }

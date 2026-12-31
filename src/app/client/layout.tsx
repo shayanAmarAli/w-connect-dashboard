@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CLIENT_CONVERSATIONS, CLIENT_USER } from "@/components/client/client-data";
+import { Suspense } from "react";
 import { DashboardFooter } from "@/components/dashboard/footer";
 import { DashboardSidebar, type SidebarGroup } from "@/components/dashboard/sidebar";
 import {
@@ -17,15 +17,16 @@ import {
   VideocamIcon,
 } from "@/components/icons";
 import { TopBar } from "@/components/top-bar";
+import { shellCounts } from "@/lib/api/shell";
+import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Client Dashboard — WakeelConnect" };
 
-const NOTIFICATIONS = 2;
-const UNREAD = CLIENT_CONVERSATIONS.reduce((n, c) => n + c.unread, 0);
+type Badges = { notifications?: number; messages?: number };
 
 // Client menu, grouped like the advocate menu (design-variants C4). Detail screens open from their parent page:
 // Brief Details (14), Payment Details (24), Document Details (26), Account Security (27), support tickets (28, 29).
-const GROUPS: SidebarGroup[] = [
+const groups = (badges: Badges): SidebarGroup[] => [
   { items: [{ label: "Dashboard", href: "/client", icon: <HomeIcon size={20} /> }] },
   {
     label: "Legal",
@@ -39,8 +40,8 @@ const GROUPS: SidebarGroup[] = [
   {
     label: "Communication",
     items: [
-      { label: "Messages", href: "/client/messages", icon: <ChatIcon size={20} />, badge: UNREAD },
-      { label: "Notifications", href: "/client/notifications", icon: <NotificationsIcon size={20} />, badge: NOTIFICATIONS },
+      { label: "Messages", href: "/client/messages", icon: <ChatIcon size={20} />, badge: badges.messages },
+      { label: "Notifications", href: "/client/notifications", icon: <NotificationsIcon size={20} />, badge: badges.notifications },
       { label: "My Documents", href: "/client/documents", icon: <DescriptionIcon size={20} /> },
     ],
   },
@@ -64,12 +65,29 @@ const GROUPS: SidebarGroup[] = [
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <TopBar account={{ name: CLIENT_USER.name, role: CLIENT_USER.role, photo: CLIENT_USER.photo, notifications: NOTIFICATIONS, profileHref: "/client/settings", notificationsHref: "/client/notifications" }} />
+      <Suspense fallback={<TopBar />}>
+        <ClientTopBar />
+      </Suspense>
       <div className="flex flex-1 flex-col lg:flex-row">
-        <DashboardSidebar groups={GROUPS} root="/client" />
+        <Suspense fallback={<DashboardSidebar groups={groups({})} root="/client" />}>
+          <ClientSidebar />
+        </Suspense>
         <main className="min-w-0 flex-1 pb-10">{children}</main>
       </div>
       <DashboardFooter />
     </div>
   );
+}
+
+// Any signed-in user can open the client dashboard: lawyers book and pay as clients too.
+async function ClientTopBar() {
+  const user = await requireUser();
+  const { notifications } = await shellCounts("client");
+  const account = { name: user.name ?? user.email ?? "Client", role: "Client", photoUrl: user.photoUrl, notifications: notifications ?? 0, profileHref: "/client/settings", notificationsHref: "/client/notifications" };
+  return <TopBar account={account} />;
+}
+
+async function ClientSidebar() {
+  await requireUser();
+  return <DashboardSidebar groups={groups(await shellCounts("client"))} root="/client" />;
 }
