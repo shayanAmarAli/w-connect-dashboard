@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { ArrowUpwardIcon, BarChartIcon, ExpandMoreIcon } from "../icons";
-import { EARNINGS_PERIODS, type ChartPoint } from "./earnings-periods";
+import { EARNINGS_PERIODS, type ChartPoint, type EarningsPeriod } from "./earnings-periods";
 import { pkr } from "./payouts-data";
 import { Card } from "./ui";
 
-// The period switches on Earnings (38) and the home snapshot (31) change sample series from earnings-periods.ts.
-// shortcut: sample series only; load them from the earnings API.
+// The period switches on Earnings (38) and the home snapshot (31). Earnings gets its periods from the wallet ledger
+// (wallet-view.ts); the home snapshot still shows the sample series from earnings-periods.ts.
 
-export function EarningsOverview() {
+export function EarningsOverview({ periods }: { periods: EarningsPeriod[] }) {
   const [selected, setSelected] = useState(0);
-  const period = EARNINGS_PERIODS[selected];
+  const period = periods[selected];
   const W = 700, H = 230, L = 50, R = 672, T = 16, B = 196;
   const x = (f: number) => L + f * (R - L);
   const y = (k: number) => B - (k / period.max) * (B - T);
@@ -21,7 +21,7 @@ export function EarningsOverview() {
   const tip = period.points[period.tip];
   const toggle = (i: number, extra: string) => (
     <button key={i} type="button" aria-pressed={i === selected} onClick={() => setSelected(i)} className={extra}>
-      {EARNINGS_PERIODS[i].label}
+      {periods[i].label}
     </button>
   );
 
@@ -76,6 +76,7 @@ export function EarningsOverview() {
   );
 }
 
+// shortcut: sample series; pass wallet-view's earningsPeriods() in from the home page once it reads the wallet.
 // The home mockup's own sparkline for this month (14 points across December).
 const SNAPSHOT_MONTH: ChartPoint[] = [62, 58, 72, 70, 80, 78, 88, 82, 98, 94, 112, 104, 115, 100].map((k, i) => ({ label: "", k, x: i / 13 }));
 const SNAPSHOT_MONTH_TICKS = ["Dec 1", "Dec 8", "Dec 15", "Dec 22", "Dec 31"].map((label, i) => ({ label, x: i / 4 }));

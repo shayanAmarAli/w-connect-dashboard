@@ -1,23 +1,24 @@
 import Link from "next/link";
-import { ArrowForwardIcon, CalendarMonthIcon, ChatIcon, DescriptionIcon, ScheduleIcon, VideocamIcon } from "../icons";
-
+import type { Payment, ProblemSummary } from "@/lib/api/client";
+import { formatDate, formatPkr, formatTime, pktDay } from "@/lib/format";
+import { ArrowForwardIcon, CalendarMonthIcon, ChatIcon, DescriptionIcon, ScheduleIcon } from "../icons";
 import { dateParts } from "../dashboard/appointments-data";
-import { Avatar, Card, Chip, StatCard, StatusChip, ViewAll } from "../dashboard/ui";
+import { Card, Chip, StatCard, StatusChip, ViewAll } from "../dashboard/ui";
+import { PersonPhoto } from "../person-photo";
 import { SITE } from "../site-url";
-import { NEXT_APPOINTMENT, UPCOMING, modeLabel } from "./appointments-data";
-import { BriefStatusChip } from "./briefs";
-import { BRIEFS, CLIENT_CONVERSATIONS, findAdvocate } from "./client-data";
+import { type ClientAppointment, modeLabel } from "./appointments-data";
+import { PAYMENT_STATUS } from "./payments-data";
 
-// Client dashboard home (screen 12): counts, recent activity and the next appointment, all from the client sample data.
+// Client dashboard home (screen 12): counts, recent activity and the next appointment, from the client's consultations,
+// briefs, cases and payments (the page loads them).
 
 const viewLink = "mt-1 inline-flex items-center gap-1 font-heading text-sm font-bold text-brand hover:underline";
 
-export function ClientStatRow() {
-  const unread = CLIENT_CONVERSATIONS.reduce((n, c) => n + c.unread, 0);
+export function ClientStatRow({ briefs, upcoming, unread }: { briefs: number; upcoming: number; unread: number }) {
   const stats = [
-    { label: "My Briefs", value: BRIEFS.length, href: "/client/briefs", icon: <DescriptionIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
-    { label: UPCOMING.length === 1 ? "Upcoming Appointment" : "Upcoming Appointments", value: UPCOMING.length, href: "/client/appointments", icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
-    { label: "Messages", value: unread, href: "/client/messages", icon: <ChatIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
+    { label: "My Briefs", value: briefs, href: "/client/briefs", icon: <DescriptionIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
+    { label: upcoming === 1 ? "Upcoming Appointment" : "Upcoming Appointments", value: upcoming, href: "/client/appointments", icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
+    { label: "Unread Messages", value: unread, href: "/client/messages", icon: <ChatIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
   ];
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -32,42 +33,42 @@ export function ClientStatRow() {
   );
 }
 
-// Newest first: the next booked consultation, the latest brief, the last guide read.
-// shortcut: guide reading history has no data source yet, so that row is fixed; add it with an activity API.
-export function ClientRecentActivity() {
-  const next = NEXT_APPOINTMENT;
-  const adv = next && findAdvocate(next.advocateId);
-  const brief = BRIEFS[0];
+const BRIEF_CHIP: Record<ProblemSummary["status"], React.ReactNode> = {
+  open: <Chip tone="blue">Open</Chip>,
+  proposal_accepted: <Chip tone="green">Advocate Assigned</Chip>,
+  closed: <Chip tone="amber">Closed</Chip>,
+};
+
+// The next booked consultation, the latest brief and the latest payment, each when there is one, newest (or upcoming) first.
+export function ClientRecentActivity({ next, brief, payment }: { next?: ClientAppointment; brief?: ProblemSummary; payment?: Payment }) {
   const items = [
-    ...(next && adv ? [{ key: "appointment", date: dateParts(next.date).long, text: <>Consultation scheduled with {adv.name} at {next.start}.</>, chip: <StatusChip status={next.status} /> }] : []),
-    { key: "brief", date: brief.submitted.split(" · ")[0], text: <>Your legal brief ‘{brief.title}’ has been submitted.</>, chip: <BriefStatusChip status={brief.status} /> },
-    {
-      key: "guide",
-      date: "Nov 28, 2025",
-      text: <>Read: <Link href="/client/guides" className="text-brand hover:underline">Family Law in Pakistan – Key Things to Know</Link>.</>,
-      chip: <Chip tone="green">Read</Chip>,
-    },
-  ];
+    ...(next ? [{ key: "appointment", at: next.scheduledAt, text: <>Consultation scheduled with {next.lawyer?.name ?? next.lawyerName ?? "your advocate"} at {formatTime(next.scheduledAt)}.</>, chip: <StatusChip status={next.chip} /> }] : []),
+    ...(brief ? [{ key: "brief", at: brief.postedAt, text: <>Your legal brief ‘{brief.title}’ was posted.</>, chip: BRIEF_CHIP[brief.status] }] : []),
+    ...(payment ? [{ key: "payment", at: payment.at, text: <>Payment of {formatPkr(payment.amountPkr)}.</>, chip: <Chip tone={PAYMENT_STATUS[payment.status].tone}>{PAYMENT_STATUS[payment.status].label}</Chip> }] : []),
+  ].sort((a, b) => b.at.localeCompare(a.at));
   return (
     <Card icon={<ScheduleIcon size={26} />} title="Recent Activity" action={<ViewAll href="/client/notifications" />}>
-      <ol className="px-5 pt-1 pb-4">
-        {items.map((it, i) => (
-          <li key={it.key} className="relative flex flex-wrap items-start gap-x-5 gap-y-1.5 pb-5 pl-7 last:pb-1">
-            {i < items.length - 1 && <span aria-hidden className="absolute top-3 bottom-0 left-[5px] w-0.5 bg-brand/30" />}
-            <span aria-hidden className="absolute top-1.5 left-0 size-3 rounded-full bg-brand" />
-            <span className="w-[100px] shrink-0 text-[14px] text-body">{it.date}</span>
-            <span className="min-w-[160px] flex-1 text-[14px] text-ink">{it.text}</span>
-            {it.chip}
-          </li>
-        ))}
-      </ol>
+      {items.length === 0 ? (
+        <p className="px-5 pt-1 pb-5 text-sm text-muted">Nothing yet. Post a brief or book a consultation to get started.</p>
+      ) : (
+        <ol className="px-5 pt-1 pb-4">
+          {items.map((it, i) => (
+            <li key={it.key} className="relative flex flex-wrap items-start gap-x-5 gap-y-1.5 pb-5 pl-7 last:pb-1">
+              {i < items.length - 1 && <span aria-hidden className="absolute top-3 bottom-0 left-[5px] w-0.5 bg-brand/30" />}
+              <span aria-hidden className="absolute top-1.5 left-0 size-3 rounded-full bg-brand" />
+              <span className="w-[100px] shrink-0 text-[14px] text-body">{formatDate(it.at)}</span>
+              <span className="min-w-[160px] flex-1 text-[14px] text-ink">{it.text}</span>
+              {it.chip}
+            </li>
+          ))}
+        </ol>
+      )}
     </Card>
   );
 }
 
-export function ClientUpcomingAppointment() {
-  const a = NEXT_APPOINTMENT;
-  const adv = a && findAdvocate(a.advocateId);
+export function ClientUpcomingAppointment({ a }: { a?: ClientAppointment }) {
+  const name = a?.lawyer?.name ?? a?.lawyerName ?? "Advocate";
   return (
     <Card
       icon={<CalendarMonthIcon size={26} />}
@@ -78,25 +79,23 @@ export function ClientUpcomingAppointment() {
         </Link>
       }
     >
-      {!a || !adv ? (
+      {!a ? (
         <div className="px-5 pt-1 pb-5 text-sm text-muted">
           You have no upcoming appointments.{" "}
-          <a href={`${SITE}/book-consultation`} className="font-semibold text-brand hover:underline">Book a consultation</a>
+          <a href={`${SITE}/find-a-lawyer`} className="font-semibold text-brand hover:underline">Book a consultation</a>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-5 px-5 pt-2 pb-5">
-          <Avatar name={adv.name} photo={adv.photo} size={112} />
+          <PersonPhoto name={name} photoUrl={a.lawyer?.photoUrl ?? a.lawyerPhotoUrl} px={112} className="size-28 rounded-full" />
           <div className="min-w-[180px] flex-1 space-y-1">
-            <p className="font-heading text-xl font-bold text-navy">{adv.name}</p>
-            <p className="text-[15px] text-ink">Advocate – {adv.city}</p>
-            <p className="flex items-center gap-2 text-[14px] text-ink"><CalendarMonthIcon size={18} className="text-brand" /> {dateParts(a.date).long} at {a.start}</p>
-            <p className="flex items-center gap-2 text-[14px] text-ink"><VideocamIcon size={18} className="text-brand" /> {modeLabel(a)}</p>
+            <p className="font-heading text-xl font-bold text-navy">{name}</p>
+            {a.lawyer && <p className="text-[15px] text-ink">Advocate – {a.lawyer.city}</p>}
+            <p className="flex items-center gap-2 text-[14px] text-ink"><CalendarMonthIcon size={18} className="text-brand" /> {dateParts(pktDay(a.scheduledAt)).long} at {formatTime(a.scheduledAt)}</p>
+            <p className="flex items-center gap-2 text-[14px] text-ink"><ScheduleIcon size={18} className="text-brand" /> {modeLabel(a.mode)}</p>
           </div>
-          {a.mode === "Video Call" && (
-            <Link href="/client/consultations" className="inline-flex items-center gap-1.5 rounded-full bg-brand px-5 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
-              Join Meeting <ArrowForwardIcon size={18} />
-            </Link>
-          )}
+          <Link href="/client/consultations" className="inline-flex items-center gap-1.5 rounded-full bg-brand px-5 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
+            Open <ArrowForwardIcon size={18} />
+          </Link>
         </div>
       )}
     </Card>

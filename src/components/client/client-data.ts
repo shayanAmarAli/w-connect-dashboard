@@ -1,6 +1,7 @@
-// Sample data for the client dashboard (screens 12–30) until there is an API. The signed-in client is Hassan Raza and
-// the advocates are the website's own (same names and photos), because the mockups give the client the name of a
-// website advocate (Ali Raza Khan); see design-variants D1. Every client screen reads from here.
+// Sample data for the client screens and parts the backend doesn't cover yet (favorites, support, the reviews a client
+// wrote…). The sample client is Hassan Raza and the advocates are the website's own (same names and photos), because the
+// mockups give the client the name of a website advocate (Ali Raza Khan); see design-variants D1. Appointments, payments,
+// profile and guides read the API instead.
 
 export const CLIENT_USER = {
   name: "Hassan Raza",
@@ -97,54 +98,6 @@ export const BRIEFS: Brief[] = [
 export function findBrief(id: string) {
   return BRIEFS.find((b) => b.id === id);
 }
-
-export type ClientAppointment = {
-  id: string;
-  advocateId: string;
-  date: string; // yyyy-mm-dd
-  start: string;
-  end: string;
-  mode: "Video Call" | "In-Person";
-  status: "Confirmed" | "Completed" | "Cancelled";
-  topic: string;
-  briefId?: string;
-};
-
-export const CLIENT_APPOINTMENTS: ClientAppointment[] = [
-  { id: "c-apt-1222", advocateId: "ali-raza-khan", date: "2025-12-22", start: "11:00 AM", end: "11:30 AM", mode: "Video Call", status: "Confirmed", topic: "Property Dispute", briefId: "property-dispute" },
-  { id: "c-apt-1126", advocateId: "faisal-mahmood", date: "2025-11-26", start: "10:00 AM", end: "10:30 AM", mode: "Video Call", status: "Completed", topic: "FBR Notice", briefId: "fbr-notice" },
-  { id: "c-apt-1120", advocateId: "ayesha-fatima", date: "2025-11-20", start: "03:00 PM", end: "03:30 PM", mode: "Video Call", status: "Completed", topic: "Divorce Guidance", briefId: "divorce-guidance" },
-  { id: "c-apt-1028", advocateId: "usman-tariq", date: "2025-10-28", start: "04:00 PM", end: "04:30 PM", mode: "In-Person", status: "Completed", topic: "Criminal Law Advice" },
-];
-
-export type PaymentMethod = "JazzCash" | "Easypaisa" | "Bank Transfer" | "Debit Card";
-
-export type Payment = {
-  id: string; // transaction id, e.g. TXN20251220112045
-  at: string;
-  title: string;
-  detail: string;
-  kind: "Consultation" | "Legal Service";
-  amount: number;
-  method: PaymentMethod;
-  status: "Completed";
-  advocateId?: string;
-};
-
-export const PAYMENTS: Payment[] = [
-  { id: "TXN20251220112045", at: "Dec 20, 2025 · 11:20 AM", title: "Consultation Fee", detail: "Consultation with Ali Raza Khan", kind: "Consultation", amount: 5000, method: "JazzCash", status: "Completed", advocateId: "ali-raza-khan" },
-  { id: "TXN20251208103012", at: "Dec 08, 2025 · 10:30 AM", title: "Legal Brief Review", detail: "Property Dispute brief", kind: "Legal Service", amount: 3000, method: "Easypaisa", status: "Completed" },
-  { id: "TXN20251125090105", at: "Nov 25, 2025 · 09:01 AM", title: "Consultation Fee", detail: "Consultation with Faisal Mahmood", kind: "Consultation", amount: 4500, method: "Bank Transfer", status: "Completed", advocateId: "faisal-mahmood" },
-  { id: "TXN20251119144532", at: "Nov 19, 2025 · 02:45 PM", title: "Consultation Fee", detail: "Consultation with Ayesha Fatima", kind: "Consultation", amount: 4000, method: "JazzCash", status: "Completed", advocateId: "ayesha-fatima" },
-  { id: "TXN20251105161820", at: "Nov 05, 2025 · 04:18 PM", title: "Family Law Brief", detail: "Document preparation", kind: "Legal Service", amount: 4000, method: "Debit Card", status: "Completed" },
-  { id: "TXN20251027120940", at: "Oct 27, 2025 · 12:09 PM", title: "Consultation Fee", detail: "Consultation with Usman Tariq", kind: "Consultation", amount: 5500, method: "Easypaisa", status: "Completed", advocateId: "usman-tariq" },
-];
-
-export function findPayment(id: string) {
-  return PAYMENTS.find((p) => p.id === id);
-}
-
-export const formatPKR = (n: number) => `PKR ${n.toLocaleString("en-US")}`;
 
 export type ClientDocument = { id: string; name: string; kind: "PDF" | "DOCX" | "JPG"; type: "Legal Brief" | "Supporting Doc" | "Other"; uploaded: string; sizeKb: number; briefId?: string; sharedWith: string };
 

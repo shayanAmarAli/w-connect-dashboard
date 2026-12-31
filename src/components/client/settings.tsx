@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
+import type { User } from "@/lib/api/types";
 import {
   ArrowForwardIcon,
   CalendarMonthIcon,
@@ -11,7 +12,6 @@ import {
   HeadsetMicIcon,
   ImageIcon,
   LanguageIcon,
-  LocationOnIcon,
   LockIcon,
   MailIcon,
   NotificationsIcon,
@@ -24,11 +24,14 @@ import {
   VerifiedUserIcon,
 } from "../icons";
 import { SITE } from "../site-url";
-import { Avatar, Card, Chip, QuickActions } from "../dashboard/ui";
-import { CLIENT_USER } from "./client-data";
+import { Card, Chip, QuickActions } from "../dashboard/ui";
+import { PersonPhoto } from "../person-photo";
+import { resendVerification, updateProfile, uploadPhoto } from "./client-actions";
 
-// Profile Settings (screen 20, design-variants B3/B4): profile card, four working tabs and Quick Actions tiles (C8). The
-// password form lives on Account Security (27); the notification toggles live only in the Notifications tab.
+// Profile Settings (screen 20, design-variants B3/B4): profile card, four tabs and Quick Actions tiles (C8). The profile,
+// photo and email verification use the account API (GET /me, PUT /me/profile, POST /me/photo); the password lives on
+// Account Security (27). The mockup's City field is left out: the account has no city. Notification and language
+// preferences have no backend yet and carry data-pending.
 
 // Same switch as the advocate Settings (dashboard/settings.tsx), copied so this client module doesn't pull the advocate
 // sample data into the bundle. A native checkbox inside its label, so the row text names the switch.
@@ -49,33 +52,75 @@ export const field = "w-full min-w-0 rounded-xl border border-line bg-white px-3
 const primary = "inline-flex items-center justify-center gap-2 rounded-full bg-brand px-5 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep";
 const row = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line py-3 last:border-0";
 
-export function ProfileCard() {
-  const u = CLIENT_USER;
+export type Profile = Pick<User, "name" | "email" | "mobile" | "photoUrl" | "emailVerified">;
+
+/** The verified-email chip, with a resend link while it isn't verified. */
+export function EmailStatus({ verified }: { verified?: boolean }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  if (verified !== false) return <Chip tone="green" icon={<VerifiedUserIcon size={16} />}>Email Verified</Chip>;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <Chip tone="amber">Email not verified</Chip>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => start(async () => {
+          const r = await resendVerification();
+          setNote("error" in r ? r.error : "We sent you a new verification link.");
+        })}
+        className="text-[13px] font-semibold text-brand hover:underline disabled:opacity-60"
+      >
+        {pending ? "Sending…" : "Resend verification email"}
+      </button>
+      {note && <span role="status" className="text-[13px] text-body">{note}</span>}
+    </span>
+  );
+}
+
+export function ProfileCard({ user: u }: { user: Profile }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const name = u.name ?? "Your name";
+
+  function upload(file: File | undefined) {
+    if (!file) return;
+    const form = new FormData();
+    form.set("file", file);
+    setError(null);
+    start(async () => {
+      const result = await uploadPhoto(form);
+      if (result) setError(result.error);
+    });
+  }
+
   return (
     <Card icon={<PersonIcon size={26} />} title="Your Profile">
       <div className="px-5 pt-2 pb-5">
         <div className="flex flex-wrap items-center gap-5">
           <span className="relative shrink-0">
-            <Avatar name={u.name} photo={u.photo} size={112} />
+            <PersonPhoto name={name} photoUrl={u.photoUrl} px={112} className="size-28 rounded-full" />
             <span aria-hidden className="absolute right-0 bottom-1 flex size-8 items-center justify-center rounded-full border-2 border-white bg-brand text-white">
               <EditIcon size={16} />
             </span>
           </span>
           <div className="min-w-0">
-            <p className="font-heading text-xl font-bold text-navy">{u.name}</p>
-            <p className="text-[15px] text-body">{u.role}</p>
-            <p className="mt-2"><Chip tone="green" icon={<VerifiedUserIcon size={16} />}>Verified Account</Chip></p>
+            <p className="font-heading text-xl font-bold text-navy">{name}</p>
+            <p className="text-[15px] text-body">Client</p>
+            <div className="mt-2"><EmailStatus verified={u.emailVerified} /></div>
           </div>
         </div>
         <ul className="mt-4 space-y-2 border-t border-line pt-4 text-[15px] text-ink [&_svg]:shrink-0 [&_svg]:text-brand">
-          <li className="flex items-center gap-2.5"><CallIcon size={20} />{u.phone}</li>
-          <li className="flex items-center gap-2.5 break-all"><MailIcon size={20} />{u.email}</li>
-          <li className="flex items-center gap-2.5"><LocationOnIcon size={20} />{u.city}, Pakistan</li>
+          <li className="flex items-center gap-2.5"><CallIcon size={20} />{u.mobile ?? "No mobile number yet"}</li>
+          <li className="flex items-center gap-2.5 break-all"><MailIcon size={20} />{u.email ?? "No email yet"}</li>
         </ul>
-        {/* shortcut: photo upload has no backend (data-pending); wire Change Photo to the profile API. */}
-        <button type="button" data-pending="Photo uploads" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-brand px-4 py-2 font-heading text-sm font-bold text-brand hover:bg-mint">
-          <ImageIcon size={18} /> Change Photo
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" aria-label="Choose a profile photo" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" disabled={pending} onClick={() => input.current?.click()} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-brand px-4 py-2 font-heading text-sm font-bold text-brand hover:bg-mint disabled:opacity-60">
+          <ImageIcon size={18} /> {pending ? "Uploading…" : "Change Photo"}
         </button>
+        {error && <p role="alert" className="mt-2 text-sm font-medium text-[#c62828]">{error}</p>}
+        <p className="mt-2 text-center text-[13px] text-body">JPG, PNG, WebP or HEIC, up to 10 MB.</p>
       </div>
     </Card>
   );
@@ -89,8 +134,6 @@ const TABS = [
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
-
-const CITIES = ["Lahore", "Karachi", "Islamabad", "Rawalpindi", "Faisalabad", "Multan", "Peshawar", "Quetta"];
 
 const NOTIFICATIONS = [
   { title: "Email Notifications", text: "Get updates via email", icon: <MailIcon size={22} /> },
@@ -118,41 +161,52 @@ function IconField({ icon, children }: { icon: React.ReactNode; children: React.
   );
 }
 
-function PersonalInfo() {
-  const u = CLIENT_USER;
+function PersonalInfo({ user: u }: { user: Profile }) {
+  const [message, setMessage] = useState<{ error?: string; ok?: string } | null>(null);
+  const [pending, start] = useTransition();
+
+  // onSubmit rather than <form action>, which would clear the fields when the save fails.
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const get = (k: string) => String(form.get(k) ?? "");
+    setMessage(null);
+    start(async () => {
+      const result = await updateProfile({ fullName: get("name"), email: get("email"), mobile: get("phone") });
+      setMessage(result ?? { ok: get("email").trim().toLowerCase() !== u.email ? "Profile updated. Check your inbox to verify your new email." : "Profile updated." });
+    });
+  }
+
   return (
-    // Cancel is a native reset: it puts every field back to its saved value. preventDefault keeps Enter from reloading.
-    <form onSubmit={(e) => e.preventDefault()} className="px-5 pt-1 pb-5">
+    // Cancel is a native reset: it puts every field back to its saved value.
+    <form onSubmit={submit} onReset={() => setMessage(null)} className="px-5 pt-1 pb-5">
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <Label htmlFor="profile-name" required>Full Name</Label>
-          <input id="profile-name" name="name" required autoComplete="name" defaultValue={u.name} className={field} />
+          <input id="profile-name" name="name" required maxLength={100} autoComplete="name" defaultValue={u.name ?? ""} className={field} />
         </div>
         <div>
-          <Label htmlFor="profile-phone" required>Phone Number</Label>
+          <Label htmlFor="profile-phone" required>Mobile Number</Label>
           <IconField icon={<CallIcon size={20} />}>
-            <input id="profile-phone" name="phone" type="tel" required autoComplete="tel" defaultValue={u.phone} className={`${field} pl-11`} />
+            <input id="profile-phone" name="phone" type="tel" required autoComplete="tel" placeholder="0300 1234567" defaultValue={u.mobile ?? ""} className={`${field} pl-11`} />
           </IconField>
         </div>
-        <div>
+        <div className="md:col-span-2">
           <Label htmlFor="profile-email" required>Email Address</Label>
           <IconField icon={<MailIcon size={20} />}>
-            <input id="profile-email" name="email" type="email" required autoComplete="email" defaultValue={u.email} className={`${field} pl-11`} />
+            <input id="profile-email" name="email" type="email" required autoComplete="email" defaultValue={u.email ?? ""} className={`${field} pl-11`} />
           </IconField>
-        </div>
-        <div>
-          <Label htmlFor="profile-city">City</Label>
-          <IconField icon={<LocationOnIcon size={20} />}>
-            <select id="profile-city" name="city" defaultValue={u.city} className={`${field} pl-11`}>
-              {CITIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </IconField>
+          <p className="mt-1.5 text-[13px] text-body">Changing your email sends a new verification link to the new address.</p>
         </div>
       </div>
+      {message && (
+        <p role={message.error ? "alert" : "status"} className={`mt-4 rounded-xl px-3 py-2 text-sm font-medium ${message.error ? "bg-[#fdecec] text-[#c62828]" : "bg-mint text-brand"}`}>
+          {message.error ?? message.ok}
+        </p>
+      )}
       <div className="mt-5 flex flex-wrap justify-between gap-3">
         <button type="reset" className="rounded-full bg-mint px-6 py-2.5 font-heading text-sm font-bold text-brand hover:bg-mint-strong">Cancel</button>
-        {/* shortcut: profile changes are not saved (no backend, data-pending); make this a submit once the profile API exists. */}
-        <button type="button" data-pending="Updating your profile" className={primary}>Update Profile <ArrowForwardIcon size={18} /></button>
+        <button type="submit" disabled={pending} className={`${primary} disabled:opacity-60`}>{pending ? "Saving…" : "Update Profile"} <ArrowForwardIcon size={18} /></button>
       </div>
     </form>
   );
@@ -162,7 +216,7 @@ function SecurityTab() {
   return (
     <div className="flex flex-wrap items-center gap-4 px-5 pt-1 pb-5">
       <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-mint text-brand"><SecurityIcon size={30} /></span>
-      <p className="min-w-0 flex-1 basis-60 text-[15px] text-ink">Change your password, manage two-factor authentication and review recent activity on your account.</p>
+      <p className="min-w-0 flex-1 basis-60 text-[15px] text-ink">Change your password and review the security of your account.</p>
       <Link href="/client/settings/security" className={primary}>Account Security <ArrowForwardIcon size={18} /></Link>
     </div>
   );
@@ -230,7 +284,7 @@ const PANEL_TITLES: Record<TabKey, string> = {
   preferences: "Preferences",
 };
 
-export function SettingsTabs() {
+export function SettingsTabs({ user }: { user: Profile }) {
   const [tab, setTab] = useState<TabKey>("personal");
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
   return (
@@ -253,7 +307,7 @@ export function SettingsTabs() {
         })}
       </div>
       <Card icon={current.icon} title={PANEL_TITLES[tab]}>
-        {tab === "personal" && <PersonalInfo />}
+        {tab === "personal" && <PersonalInfo user={user} />}
         {tab === "security" && <SecurityTab />}
         {tab === "notifications" && <NotificationsTab />}
         {tab === "preferences" && <PreferencesTab />}
@@ -269,7 +323,7 @@ export function SettingsQuickActions() {
         { label: "Update Contact Details", href: "/client/settings#personal-info", icon: <PersonIcon size={26} /> },
         { label: "Manage Documents", href: "/client/documents", icon: <DescriptionIcon size={26} /> },
         { label: "Contact Support", href: "/client/support", icon: <HeadsetMicIcon size={26} /> },
-        { label: "Book a Consultation", href: `${SITE}/book-consultation`, icon: <CalendarMonthIcon size={26} /> },
+        { label: "Book a Consultation", href: `${SITE}/find-a-lawyer`, icon: <CalendarMonthIcon size={26} /> },
       ]}
     />
   );

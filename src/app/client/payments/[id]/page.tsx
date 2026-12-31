@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PAYMENTS, findPayment } from "@/components/client/client-data";
 import { PaymentDetails, PaymentReceipt } from "@/components/client/payments";
 import { PageBanner } from "@/components/dashboard/ui";
 import { ReceiptLongIcon } from "@/components/icons";
+import { getPaymentRows } from "@/lib/api/client";
 
 export const metadata: Metadata = { title: "Payment Details — WakeelConnect" };
 
-// Every sample payment gets a prerendered page; other ids are a 404.
-export function generateStaticParams() {
-  return PAYMENTS.map((p) => ({ id: p.id }));
-}
-
-// Payment Details & Receipt (screen 24): transaction and service details beside the printable receipt.
-export default async function PaymentDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const p = findPayment((await params).id);
+// Payment Details & Receipt (screen 24): transaction and service details beside the printable receipt. The API has no
+// single-payment read, so the page picks the payment from the user's own history (another user's id is a 404).
+export default async function PaymentDetailsPage({ params }: PageProps<"/client/payments/[id]">) {
+  const [{ id }, payments] = await Promise.all([params, getPaymentRows()]);
+  const p = payments.find((row) => row.id === id);
   if (!p) notFound();
 
   return (

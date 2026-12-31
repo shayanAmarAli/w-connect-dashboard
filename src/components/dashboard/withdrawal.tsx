@@ -1,36 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import type { PayoutAccount, Withdrawal } from "@/lib/api/wallet";
+import { formatDateTime } from "@/lib/format";
 import {
+  AccountBalanceIcon,
   AccountBalanceWalletIcon,
   ArrowBackIcon,
   ArrowForwardIcon,
   AttachFileIcon,
   CalendarMonthIcon,
-  ChatIcon,
   CheckCircleIcon,
   CheckIcon,
   CreditCardIcon,
   DescriptionIcon,
   DownloadIcon,
-  ExpandMoreIcon,
   FactCheckIcon,
   HomeIcon,
   InfoIcon,
   ScheduleIcon,
   SendIcon,
 } from "../icons";
-import { AVAILABLE_BALANCE, ESTIMATED_ARRIVAL, MIN_WITHDRAWAL, NOTE_MAX, PAYOUT_METHODS, type PayoutMethod, findMethod, parseWithdrawal, pkr, withdrawalQuery } from "./payouts-data";
-import { MethodIcon } from "./payouts";
+import { MoneyStatusChip } from "./payouts";
+import { pkr } from "./payouts-data";
 import { Card } from "./ui";
+import { requestWithdrawal } from "./wallet-actions";
 
-// Withdrawal flow: Request (49) → Confirm Details (no mockup, built in 49's style; design-variants B6) → Done (50).
-// Each step carries its values in the query string. The query only exists at request time, so every step reads it in a
-// client component inside <Suspense>; the fallback renders the step with its defaults.
-// shortcut: nothing is sent to a backend; submit the request from Confirm Withdrawal once the payouts API exists, and
-// show Done only after it succeeds.
+// Withdrawal flow: Request (49) → Confirm Details (no mockup, built in 49's style; design-variants B6) → Done (50). The
+// server pages load the wallet; the amount travels in ?amount= (editable by anyone, so Confirm re-checks it and the
+// backend checks it again). Confirm Withdrawal creates the request, which debits the balance at once; Done shows the
+// created withdrawal (?id=). The mockup's note field is left out: the backend doesn't store one.
+
+export type WalletLimits = { available: number; min: number; account: PayoutAccount | null };
 
 const STEPS = ["Withdrawal Details", "Confirm Details", "Success"];
 
@@ -82,16 +85,16 @@ function Row({ label, children, strong }: { label: string; children: React.React
   );
 }
 
-function MethodLabel({ method }: { method?: PayoutMethod }) {
-  if (!method) return <>—</>;
+function AccountLabel({ account }: { account: PayoutAccount | null }) {
+  if (!account) return <>—</>;
   return (
     <>
-      <MethodIcon method={method} size={20} className="text-brand" /> {method.short}
+      <AccountBalanceIcon size={20} className="text-brand" /> {account.bankCode} {account.accountNoMasked}
     </>
   );
 }
 
-function Summary({ amount, method }: { amount?: number; method?: PayoutMethod }) {
+function Summary({ amount, account }: { amount?: number; account: PayoutAccount | null }) {
   return (
     <Card icon={<DescriptionIcon size={26} />} title="Withdrawal Summary">
       <dl className="px-5 pb-3 text-[15px]">
@@ -99,58 +102,39 @@ function Summary({ amount, method }: { amount?: number; method?: PayoutMethod })
           <dt className="font-semibold text-ink">Amount</dt>
           <dd className="font-heading text-[28px] font-extrabold text-navy">{amount ? pkr(amount) : "—"}</dd>
         </div>
-        <Row label="Payout Method"><MethodLabel method={method} /></Row>
-        <Row label="Estimated Arrival"><CalendarMonthIcon size={20} className="text-brand" /> {ESTIMATED_ARRIVAL}</Row>
+        <Row label="Payout Account"><AccountLabel account={account} /></Row>
+        <Row label="Estimated Arrival"><CalendarMonthIcon size={20} className="text-brand" /> 1–2 Business Days</Row>
       </dl>
     </Card>
   );
 }
 
+/** Why an amount can't be withdrawn, or "" when it can. */
+export function amountProblem(value: number, { available, min }: WalletLimits) {
+  return !value ? "Enter the amount you want to withdraw." : value < min ? `The minimum withdrawal is ${pkr(min)}.` : value > available ? `You can withdraw up to ${pkr(available)}.` : "";
+}
+
 // ——— Step 1: Withdrawal Request (49) ———
-
-type Initial = { amount: string; method: string; note: string };
-const DEFAULT_METHOD = PAYOUT_METHODS.find((m) => m.primary)?.id ?? "hbl";
-
-export function WithdrawalForm({ children }: { children: React.ReactNode }) {
-  return (
-    <Suspense fallback={<Form initial={{ amount: "", method: DEFAULT_METHOD, note: "" }}>{children}</Form>}>
-      <FormFromQuery>{children}</FormFromQuery>
-    </Suspense>
-  );
-}
-
-// ?amount= comes from Earnings' quick-withdraw chips (5k/10k/25k/50k) or from Back on the confirm step.
-function FormFromQuery({ children }: { children: React.ReactNode }) {
-  const v = parseWithdrawal(useSearchParams());
-  return <Form initial={{ amount: v.rawAmount, method: v.method?.id ?? DEFAULT_METHOD, note: v.note }}>{children}</Form>;
-}
 
 const field = "rounded-xl border bg-white text-[15px] text-ink outline-none focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20";
 
-function Form({ initial, children }: { initial: Initial; children: React.ReactNode }) {
+// ?amount= comes from Earnings' quick-withdraw chips (5k/10k/25k/50k) or from Back on the confirm step.
+export function WithdrawalForm({ limits, initialAmount, children }: { limits: WalletLimits; initialAmount: string; children: React.ReactNode }) {
   const router = useRouter();
-  const [methodId, setMethodId] = useState(initial.method);
-  const [amount, setAmount] = useState(initial.amount);
-  const [note, setNote] = useState(initial.note);
+  const [amount, setAmount] = useState(initialAmount);
   const [agreed, setAgreed] = useState(false);
   const [tried, setTried] = useState(false);
+  const { available, min, account } = limits;
 
-  const method = findMethod(methodId);
   const value = amount ? Number(amount) : 0;
-  const amountError = !amount
-    ? "Enter the amount you want to withdraw."
-    : value < MIN_WITHDRAWAL
-      ? `The minimum withdrawal is ${pkr(MIN_WITHDRAWAL)}.`
-      : value > AVAILABLE_BALANCE
-        ? `You can withdraw up to ${pkr(AVAILABLE_BALANCE)}.`
-        : "";
+  const amountError = amountProblem(value, limits);
   const termsError = agreed ? "" : "Please confirm the details and accept the withdrawal terms.";
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setTried(true);
-    if (amountError || termsError || !method?.verified) return;
-    router.push(`/advocate/payouts/withdraw/confirm?${withdrawalQuery({ amount: value, method: methodId, note: note.trim() })}`);
+    if (amountError || termsError || !account) return;
+    router.push(`/advocate/payouts/withdraw/confirm?amount=${value}`);
   }
 
   const main = (
@@ -161,12 +145,12 @@ function Form({ initial, children }: { initial: Initial; children: React.ReactNo
             <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-mint-strong text-brand"><AccountBalanceWalletIcon size={28} /></span>
             <span>
               <span className="block text-sm text-ink">Available Balance</span>
-              <span className="font-heading text-xl font-extrabold text-navy">{pkr(AVAILABLE_BALANCE)}</span>
+              <span className="font-heading text-xl font-extrabold text-navy">{pkr(available)}</span>
             </span>
           </p>
           <p className="sm:pl-4">
             <span className="flex items-center gap-1.5 text-sm text-ink">Minimum Amount <InfoIcon size={16} className="text-muted" /></span>
-            <span className="font-heading text-lg font-bold text-navy">{pkr(MIN_WITHDRAWAL)}</span>
+            <span className="font-heading text-lg font-bold text-navy">{pkr(min)}</span>
           </p>
           <p className="sm:pl-4">
             <span className="block text-sm text-ink">Processing Time</span>
@@ -175,25 +159,24 @@ function Form({ initial, children }: { initial: Initial; children: React.ReactNo
         </div>
 
         <div>
-          <label htmlFor="wd-method" className="font-heading text-[15px] font-bold text-navy">Select Payout Method <span className="text-[#c62828]">*</span></label>
-          <div className={`relative mt-1.5 flex items-center border-line ${field}`}>
-            {method && <MethodIcon method={method} size={22} className="pointer-events-none absolute left-3.5 text-navy" />}
-            <select id="wd-method" value={methodId} onChange={(e) => setMethodId(e.target.value)} className="w-full appearance-none rounded-xl bg-transparent py-3 pr-10 pl-11 outline-none">
-              {PAYOUT_METHODS.map((m) => (
-                <option key={m.id} value={m.id} disabled={!m.verified}>
-                  {m.kind === "bank" ? `${m.provider} – ${m.short.split(" ").pop()}` : m.short}
-                  {m.primary ? " (Primary)" : m.verified ? "" : " (pending verification)"}
-                </option>
-              ))}
-            </select>
-            <ExpandMoreIcon size={22} className="pointer-events-none absolute right-3 text-navy" />
-          </div>
+          <p className="font-heading text-[15px] font-bold text-navy">Payout Account</p>
+          {account ? (
+            <p className={`mt-1.5 flex items-center gap-3 border-line px-3.5 py-3 ${field}`}>
+              <AccountBalanceIcon size={22} className="text-navy" />
+              <span>{account.bankCode} {account.accountNoMasked} <span className="text-body">· {account.accountTitle}</span></span>
+            </p>
+          ) : (
+            <p role="alert" className="mt-1.5 rounded-xl bg-[#fff4d9] px-3.5 py-3 text-[14px] text-ink">
+              Add a bank account before withdrawing.{" "}
+              <Link href="/advocate/payouts" className="font-semibold text-brand hover:underline">Add payout account</Link>
+            </p>
+          )}
         </div>
 
         <div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor="wd-amount" className="font-heading text-[15px] font-bold text-navy">Enter Withdrawal Amount <span className="text-[#c62828]">*</span></label>
-            <span className="text-sm text-ink">Max: {pkr(AVAILABLE_BALANCE)}</span>
+            <span className="text-sm text-ink">Max: {pkr(available)}</span>
           </div>
           <div className={`mt-1.5 flex overflow-hidden ${field} ${tried && amountError ? "border-[#c62828]" : "border-line"}`}>
             <span className="flex items-center border-r border-line bg-[#f2f5f7] px-4 font-semibold text-body">PKR</span>
@@ -201,7 +184,7 @@ function Form({ initial, children }: { initial: Initial; children: React.ReactNo
               id="wd-amount"
               inputMode="numeric"
               autoComplete="off"
-              placeholder="e.g. 25000"
+              placeholder={`e.g. ${min}`}
               value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 9))}
               aria-invalid={tried && !!amountError}
@@ -210,26 +193,8 @@ function Form({ initial, children }: { initial: Initial; children: React.ReactNo
             />
           </div>
           <p id="wd-amount-help" className={`mt-1.5 text-[13px] ${tried && amountError ? "text-[#c62828]" : "text-body"}`}>
-            {tried && amountError ? amountError : `Between ${pkr(MIN_WITHDRAWAL)} and ${pkr(AVAILABLE_BALANCE)}, in whole rupees.`}
+            {tried && amountError ? amountError : available >= min ? `Between ${pkr(min)} and ${pkr(available)}, in whole rupees.` : `Your balance is below the ${pkr(min)} minimum.`}
           </p>
-        </div>
-
-        <div>
-          <label htmlFor="wd-note" className="font-heading text-[15px] font-bold text-navy">Add a Note (Optional)</label>
-          <div className={`mt-1.5 flex border-line ${field}`}>
-            <span className="flex items-start border-r border-line px-3 pt-3 text-brand"><ChatIcon size={22} /></span>
-            <textarea
-              id="wd-note"
-              rows={2}
-              maxLength={NOTE_MAX}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Any note for the team (optional)..."
-              aria-describedby="wd-note-count"
-              className="min-w-0 flex-1 resize-y rounded-r-xl px-3 py-3 outline-none placeholder:text-muted"
-            />
-          </div>
-          <p id="wd-note-count" className="mt-1 text-right text-[13px] text-body">{note.length}/{NOTE_MAX}</p>
         </div>
 
         <div>
@@ -248,7 +213,7 @@ function Form({ initial, children }: { initial: Initial; children: React.ReactNo
           {tried && termsError && <p id="wd-terms-error" className="mt-1.5 pl-8 text-[13px] text-[#c62828]">{termsError}</p>}
         </div>
 
-        <button type="submit" className="inline-flex items-center justify-center gap-2 self-end rounded-xl bg-brand px-8 py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep max-sm:w-full">
+        <button type="submit" disabled={!account} className="inline-flex items-center justify-center gap-2 self-end rounded-xl bg-brand px-8 py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep disabled:opacity-50 max-sm:w-full">
           <SendIcon size={20} className="-rotate-[25deg]" /> Continue to Confirm <ArrowForwardIcon size={20} />
         </button>
       </form>
@@ -256,29 +221,18 @@ function Form({ initial, children }: { initial: Initial; children: React.ReactNo
   );
 
   // The summary follows the form as you type; an amount outside the limits still shows, the error explains it.
-  return <FlowLayout step={1} main={main} summary={<Summary amount={value || undefined} method={method} />}>{children}</FlowLayout>;
+  return <FlowLayout step={1} main={main} summary={<Summary amount={value || undefined} account={account} />}>{children}</FlowLayout>;
 }
 
 // ——— Step 2: Confirm Details (no mockup) ———
 
-export function WithdrawalConfirm({ children }: { children: React.ReactNode }) {
-  const loading = (
-    <Card icon={<FactCheckIcon size={26} />} title="Confirm Details">
-      <p className="px-5 pt-2 pb-6 text-sm text-body">Loading your withdrawal details…</p>
-    </Card>
-  );
-  return (
-    <Suspense fallback={<FlowLayout step={2} main={loading} summary={<Summary />}>{children}</FlowLayout>}>
-      <Confirm>{children}</Confirm>
-    </Suspense>
-  );
-}
-
-function Confirm({ children }: { children: React.ReactNode }) {
-  const { amount, method, note } = parseWithdrawal(useSearchParams());
+export function WithdrawalConfirm({ limits, amount, children }: { limits: WalletLimits; amount: number; children: React.ReactNode }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const { account } = limits;
 
   // The query can be edited by hand: anything that wouldn't pass step 1 goes back there instead of being confirmed.
-  if (!amount || !method) {
+  if (amountProblem(amount, limits) || !account) {
     const main = (
       <Card icon={<FactCheckIcon size={26} />} title="Confirm Details">
         <div className="px-5 pt-2 pb-6">
@@ -289,60 +243,47 @@ function Confirm({ children }: { children: React.ReactNode }) {
         </div>
       </Card>
     );
-    return <FlowLayout step={2} main={main} summary={<Summary />}>{children}</FlowLayout>;
+    return <FlowLayout step={2} main={main} summary={<Summary account={account} />}>{children}</FlowLayout>;
   }
 
-  const back = `/advocate/payouts/withdraw?${withdrawalQuery({ amount, method: method.id, note })}`;
-  const done = `/advocate/payouts/withdraw/done?${withdrawalQuery({ amount, method: method.id })}`;
+  // On success the action redirects to Done; it only returns on failure.
+  const confirm = () =>
+    start(async () => {
+      setError(null);
+      const result = await requestWithdrawal(amount);
+      if (result) setError(result.error);
+    });
+
   const main = (
     <Card icon={<FactCheckIcon size={26} />} title="Confirm Details">
       <div className="px-5 pt-1 pb-5">
-        <p className="text-[15px] text-ink">Please check your withdrawal before you confirm it.</p>
+        <p className="text-[15px] text-ink">Please check your withdrawal before you confirm it. The amount leaves your available balance as soon as you confirm.</p>
         <dl className="mt-3 text-[15px]">
-          <Row label="Payout Method"><MethodLabel method={method} /></Row>
+          <Row label="Payout Account"><AccountLabel account={account} /></Row>
+          <Row label="Account Title">{account.accountTitle}</Row>
           <Row label="Amount">{pkr(amount)}</Row>
           <Row label="Processing Fee">PKR 0</Row>
           <Row label="Net Amount" strong>{pkr(amount)}</Row>
           <Row label="Estimated Arrival">
-            <span><CalendarMonthIcon size={20} className="mr-1.5 inline text-brand" />{ESTIMATED_ARRIVAL} <span className="font-normal text-body">(1–2 Business Days)</span></span>
+            <span><CalendarMonthIcon size={20} className="mr-1.5 inline text-brand" />1–2 Business Days</span>
           </Row>
-          <div className="py-3">
-            <dt className="text-ink">Note</dt>
-            <dd className="mt-1 rounded-xl bg-[#f7faf8] px-3 py-2.5 break-words whitespace-pre-line text-navy">{note || "No note added."}</dd>
-          </div>
         </dl>
-        <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link href={back} className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-6 py-3 font-heading text-[15px] font-bold text-brand hover:bg-mint">
+        {error && <p role="alert" className="mt-3 rounded-xl bg-[#fdecec] px-3 py-2 text-sm font-medium text-[#c62828]">{error}</p>}
+        <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Link href={`/advocate/payouts/withdraw?amount=${amount}`} className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-6 py-3 font-heading text-[15px] font-bold text-brand hover:bg-mint">
             <ArrowBackIcon size={20} /> Back
           </Link>
-          <Link href={done} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-8 py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep">
-            <CheckCircleIcon size={20} /> Confirm Withdrawal <ArrowForwardIcon size={20} />
-          </Link>
+          <button type="button" onClick={confirm} disabled={pending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-8 py-3 font-heading text-[15px] font-bold text-white hover:bg-brand-deep disabled:opacity-60">
+            <CheckCircleIcon size={20} /> {pending ? "Submitting…" : "Confirm Withdrawal"} <ArrowForwardIcon size={20} />
+          </button>
         </div>
       </div>
     </Card>
   );
-  return <FlowLayout step={2} main={main} summary={<Summary amount={amount} method={method} />}>{children}</FlowLayout>;
+  return <FlowLayout step={2} main={main} summary={<Summary amount={amount} account={account} />}>{children}</FlowLayout>;
 }
 
 // ——— Step 3: Withdrawal Confirmation (50) ———
-// Sample flow only: nothing was submitted, so the reference and request time are the mockup's fixed values and the amount
-// and method come from the query (mockup values when missing). Replace with the API's response once submission exists.
-
-const DONE_DEFAULT = { amount: 50_000, method: findMethod(DEFAULT_METHOD) };
-
-export function WithdrawalDone({ children }: { children: React.ReactNode }) {
-  return (
-    <Suspense fallback={<Done {...DONE_DEFAULT}>{children}</Done>}>
-      <DoneFromQuery>{children}</DoneFromQuery>
-    </Suspense>
-  );
-}
-
-function DoneFromQuery({ children }: { children: React.ReactNode }) {
-  const v = parseWithdrawal(useSearchParams());
-  return <Done amount={v.amount ?? DONE_DEFAULT.amount} method={v.method ?? DONE_DEFAULT.method}>{children}</Done>;
-}
 
 // Static confetti pieces around the check: [left %, top %, rotation, colour, shape].
 const CONFETTI: [number, number, number, string, "bar" | "dot"][] = [
@@ -351,7 +292,7 @@ const CONFETTI: [number, number, number, string, "bar" | "dot"][] = [
   [76, 10, -40, "#137a46", "bar"], [80, 40, 0, "#2563c9", "dot"], [86, 24, 30, "#e2bd2a", "bar"], [90, 54, -15, "#137a46", "bar"],
 ];
 
-function Done({ amount, method, children }: { amount: number; method?: PayoutMethod; children: React.ReactNode }) {
+export function WithdrawalDone({ withdrawal: w, children }: { withdrawal: Withdrawal; children: React.ReactNode }) {
   return (
     <div className="relative -mt-5 grid grid-cols-1 gap-5 px-5 lg:px-8 xl:grid-cols-[1fr_420px]">
       <section className="flex min-w-0 flex-col items-center rounded-2xl border border-line bg-white px-5 pt-6 pb-7 text-center shadow-soft">
@@ -371,21 +312,22 @@ function Done({ amount, method, children }: { amount: number; method?: PayoutMet
           </span>
         </div>
         <h2 className="mt-4 font-heading text-[30px] leading-tight font-extrabold text-navy sm:text-[36px]">Request Submitted!</h2>
-        <p className="mt-1 text-[15px] text-ink sm:text-base">Your withdrawal request has been submitted and is now processing.</p>
+        <p className="mt-1 text-[15px] text-ink sm:text-base">Your withdrawal request has been submitted.</p>
+        <p className="mt-2"><MoneyStatusChip status={w.status} /></p>
 
         <div className="mt-6 grid w-full gap-4 rounded-2xl bg-mint p-4 text-left sm:grid-cols-2 sm:divide-x sm:divide-mint-strong">
           <p className="flex items-start gap-3">
             <DescriptionIcon size={28} className="shrink-0 text-brand" />
             <span>
               <span className="block text-sm text-ink">Request Reference</span>
-              <span className="font-heading text-xl font-extrabold text-navy">#WD-2025-1247</span>
+              <span className="font-heading text-xl font-extrabold break-all text-navy">#{w.id.slice(0, 8).toUpperCase()}</span>
             </span>
           </p>
           <p className="flex items-start gap-3 sm:pl-4">
             <CalendarMonthIcon size={28} className="shrink-0 text-brand" />
             <span>
               <span className="block text-sm text-ink">Request Date &amp; Time</span>
-              <span className="text-[15px] text-navy">Dec 15, 2025 • 03:45 PM (PKT)</span>
+              <span className="text-[15px] text-navy">{formatDateTime(w.requestedAt)} (PKT)</span>
             </span>
           </p>
         </div>
@@ -394,8 +336,7 @@ function Done({ amount, method, children }: { amount: number; method?: PayoutMet
             <ScheduleIcon size={28} className="shrink-0 text-brand" />
             <span>
               <span className="block font-heading font-bold text-navy">Estimated Arrival</span>
-              <span className="block font-heading text-xl font-extrabold text-navy">{ESTIMATED_ARRIVAL}</span>
-              <span className="text-sm text-body">(1–2 Business Days)</span>
+              <span className="block font-heading text-xl font-extrabold text-navy">1–2 Business Days</span>
             </span>
           </p>
           <p className="flex items-center gap-3 text-[14px] text-ink sm:pl-4">
@@ -420,10 +361,10 @@ function Done({ amount, method, children }: { amount: number; method?: PayoutMet
           }
         >
           <dl className="px-5 pb-4 text-[15px]">
-            <Row label="Amount Requested">{pkr(amount)}</Row>
-            <Row label="Payout Method"><MethodLabel method={method} /></Row>
+            <Row label="Amount Requested">{pkr(w.amountPkr)}</Row>
+            <Row label="Payout Account"><AccountLabel account={w} /></Row>
             <Row label="Processing Fee">PKR 0</Row>
-            <Row label="Net Amount" strong>{pkr(amount)}</Row>
+            <Row label="Net Amount" strong>{pkr(w.amountPkr)}</Row>
           </dl>
         </Card>
         {children}

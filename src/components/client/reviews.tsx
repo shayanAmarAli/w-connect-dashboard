@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
   ArrowBackIcon,
   ArrowForwardIcon,
@@ -16,20 +16,25 @@ import {
   ScheduleIcon,
   StarIcon,
 } from "../icons";
-import { dateParts } from "../dashboard/appointments-data";
+import type { Engagement, LawyerCard } from "@/lib/api/client";
+import { formatDate } from "@/lib/format";
 import { Avatar, Card, StatCard } from "../dashboard/ui";
-import { CLIENT_APPOINTMENTS, CLIENT_REVIEWS, findAdvocate } from "./client-data";
+import { PersonPhoto } from "../person-photo";
+import { submitReview } from "./client-actions";
+import { CLIENT_REVIEWS, findAdvocate } from "./client-data";
 
-// My Reviews & Ratings (screen 30). Every figure is computed from CLIENT_REVIEWS and CLIENT_APPOINTMENTS; the mockup's
-// 12 reviews / 14 consultations don't match the shared sample data. Client-side for the tabs and the sort.
+// My Reviews & Ratings (screen 30), client-side for the tabs, the sort and the review form. Pending Reviews are the
+// completed engagements the API says the client may still review (GET /reviews/eligible), and Write a Review posts the
+// review (POST /reviews). Completed Consultations is the API's count.
+// shortcut: the API can't list the reviews a client wrote (GET /reviews/mine is advocates-only), so My Reviews, Total
+// Reviews, the averages and the Rating Summary still read CLIENT_REVIEWS sample data, and Edit / Delete carry data-pending;
+// switch them over if the backend adds a client "my reviews" read.
 
 type Review = (typeof CLIENT_REVIEWS)[number];
+export type PendingReview = { engagement: Engagement; lawyer: Pick<LawyerCard, "id" | "name" | "primary" | "photoUrl"> };
 
 const TOTAL = CLIENT_REVIEWS.length;
 const AVERAGE = TOTAL ? CLIENT_REVIEWS.reduce((s, r) => s + r.rating, 0) / TOTAL : 0;
-const COMPLETED = CLIENT_APPOINTMENTS.filter((a) => a.status === "Completed");
-// A completed consultation is reviewed when the client reviewed that advocate on the consultation's date.
-const PENDING = COMPLETED.filter((a) => !CLIENT_REVIEWS.some((r) => r.advocateId === a.advocateId && r.date === dateParts(a.date).long));
 
 function Stars({ value, size = 20 }: { value: number; size?: number }) {
   return (
@@ -39,12 +44,12 @@ function Stars({ value, size = 20 }: { value: number; size?: number }) {
   );
 }
 
-export function ReviewStats() {
+export function ReviewStats({ completed }: { completed: number }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <StatCard icon={<ChatIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Total Reviews" value={TOTAL} />
       <StatCard icon={<StarIcon size={30} />} tile="bg-[#fff4d9] text-gold" label="Average Rating Given" value={`${AVERAGE.toFixed(1)} / 5`} />
-      <StatCard icon={<CheckCircleIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Completed Consultations" value={COMPLETED.length} />
+      <StatCard icon={<CheckCircleIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Completed Consultations" value={completed} />
     </div>
   );
 }
@@ -58,13 +63,15 @@ const SORTS = {
 
 type SortKey = keyof typeof SORTS;
 
-export function ReviewList() {
-  const [tab, setTab] = useState<"mine" | "pending">("mine");
+export function ReviewList({ pending, initialTab, openLawyer }: { pending: PendingReview[]; initialTab: "mine" | "pending"; openLawyer?: string }) {
+  const [tab, setTab] = useState<"mine" | "pending">(initialTab);
+  const [open, setOpen] = useState<string | undefined>(pending.find((p) => p.lawyer.id === openLawyer)?.engagement.id);
+  const [thanks, setThanks] = useState(false);
   const [sort, setSort] = useState<SortKey>("recent");
   const rows = [...CLIENT_REVIEWS].sort(SORTS[sort].by);
   const tabs = [
     { key: "mine" as const, label: "My Reviews", count: TOTAL, icon: <ListAltIcon size={20} /> },
-    { key: "pending" as const, label: "Pending Reviews", count: PENDING.length, icon: <ScheduleIcon size={20} /> },
+    { key: "pending" as const, label: "Pending Reviews", count: pending.length, icon: <ScheduleIcon size={20} /> },
   ];
 
   return (
@@ -112,32 +119,97 @@ export function ReviewList() {
             </nav>
           </div>
         </>
-      ) : PENDING.length === 0 ? (
-        <p className="rounded-2xl border border-line bg-white px-5 py-10 text-center text-sm text-muted shadow-soft">
-          You have reviewed all your completed consultations.
-        </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {PENDING.map((a) => {
-            const adv = findAdvocate(a.advocateId);
-            if (!adv) return null;
-            return (
-              <li key={a.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-soft">
-                <Avatar name={adv.name} photo={adv.photo} size={56} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-heading text-lg font-bold text-navy">{adv.name}</p>
-                  <p className="text-sm text-body">{a.topic} • {dateParts(a.date).long}</p>
-                </div>
-                {/* shortcut: reviews can't be saved yet (no backend, data-pending); open a review form with the reviews API. */}
-                <button type="button" data-pending="Writing reviews" className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 font-heading text-sm font-bold text-white hover:bg-brand-deep">
-                  <RateReviewIcon size={18} /> Write a Review
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {thanks && <p role="status" className="rounded-2xl bg-mint px-5 py-3 text-sm font-medium text-brand">Thank you! Your review was submitted.</p>}
+          {pending.length === 0 ? (
+            <p className="rounded-2xl border border-line bg-white px-5 py-10 text-center text-sm text-muted shadow-soft">
+              You have reviewed all your completed consultations.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {pending.map((p) => (
+                <li key={p.engagement.id} className="rounded-2xl border border-line bg-white p-4 shadow-soft">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <PersonPhoto name={p.lawyer.name} photoUrl={p.lawyer.photoUrl} px={56} className="size-14 rounded-full" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-heading text-lg font-bold text-navy">{p.lawyer.name}</p>
+                      <p className="text-sm text-body">{p.engagement.label} • {formatDate(p.engagement.completedAt)}</p>
+                    </div>
+                    {open !== p.engagement.id && (
+                      <button type="button" onClick={() => { setOpen(p.engagement.id); setThanks(false); }} className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+                        <RateReviewIcon size={18} /> Write a Review
+                      </button>
+                    )}
+                  </div>
+                  {open === p.engagement.id && <ReviewForm item={p} onCancel={() => setOpen(undefined)} onDone={() => { setOpen(undefined); setThanks(true); }} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+const DIMENSIONS = [
+  { key: "overall", label: "Overall" },
+  { key: "communication", label: "Communication" },
+  { key: "clarity", label: "Clarity" },
+  { key: "professionalism", label: "Professionalism" },
+  { key: "valueForMoney", label: "Value for Money" },
+] as const;
+
+type Ratings = Record<(typeof DIMENSIONS)[number]["key"], number>;
+
+// Five 1–5 star ratings and a comment, all required by the backend. Each star row is a native radio group.
+function ReviewForm({ item, onCancel, onDone }: { item: PendingReview; onCancel: () => void; onDone: () => void }) {
+  const [ratings, setRatings] = useState<Ratings>({ overall: 0, communication: 0, clarity: 0, professionalism: 0, valueForMoney: 0 });
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (Object.values(ratings).some((r) => r === 0)) return setError("Give every rating from 1 to 5 stars.");
+    if (!comment.trim()) return setError("Write a few words about your experience.");
+    setError(null);
+    start(async () => {
+      const result = await submitReview({ engagementType: item.engagement.type, engagementId: item.engagement.id, comment, ...ratings });
+      if (result) setError(result.error);
+      else onDone();
+    });
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+      {DIMENSIONS.map((d) => (
+        <fieldset key={d.key} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <legend className="float-left w-40 text-[15px] font-medium text-ink">{d.label}</legend>
+          <span className="flex">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <label key={n} className="cursor-pointer p-0.5">
+                <input type="radio" name={`${item.engagement.id}-${d.key}`} value={n} checked={ratings[d.key] === n} onChange={() => setRatings({ ...ratings, [d.key]: n })} className="peer sr-only" />
+                <StarIcon size={28} className={`rounded peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${n <= ratings[d.key] ? "text-gold" : "text-[#d9dee2]"}`} />
+                <span className="sr-only">{n} {n === 1 ? "star" : "stars"}</span>
+              </label>
+            ))}
+          </span>
+        </fieldset>
+      ))}
+      <label className="flex flex-col gap-1.5 text-[15px] font-medium text-ink">
+        Your Review
+        <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} maxLength={2000} placeholder={`How was your consultation with ${item.lawyer.name}?`} className="rounded-xl border border-line px-3 py-2.5 text-[15px] font-normal outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" />
+      </label>
+      {error && <p role="alert" className="text-sm font-medium text-[#c62828]">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className="rounded-full border-[1.5px] border-line px-5 py-2 font-heading text-sm font-bold text-navy hover:border-brand">Cancel</button>
+        <button type="submit" disabled={pending} className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2 font-heading text-sm font-bold text-white hover:bg-brand-deep disabled:opacity-60">
+          {pending ? "Submitting…" : "Submit Review"}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -212,7 +284,7 @@ export function RatingSummary() {
   );
 }
 
-// shortcut: Write a Review has no backend (data-pending); open a review form for a pending consultation with the reviews API.
+// Opens the Pending Reviews tab, where each completed consultation has its review form.
 export function RateConsultation() {
   return (
     <section className="rounded-2xl border border-line bg-linear-to-br from-[#f4faf6] to-[#dff0e6] p-5 shadow-soft">
@@ -223,9 +295,9 @@ export function RateConsultation() {
           <p className="mt-1 text-sm text-ink">Have you recently consulted an advocate? Share your feedback to help others.</p>
         </div>
       </div>
-      <button type="button" data-pending="Writing reviews" className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+      <a href="/client/reviews?tab=pending" className="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
         Write a Review <ArrowForwardIcon size={18} />
-      </button>
+      </a>
     </section>
   );
 }

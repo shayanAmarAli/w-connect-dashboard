@@ -16,21 +16,23 @@ import {
   SyncIcon,
   VisibilityIcon,
 } from "../icons";
+import { formatDate, formatPkr, formatTime } from "@/lib/format";
+import type { EarningsPeriod } from "./earnings-periods";
 import { MoneyStatusChip } from "./payouts";
-import { AVAILABLE_BALANCE, type EntryType, LEDGER, TOTAL_EARNINGS, WITHDRAWN, pkr, signedPkr } from "./payouts-data";
+import { pkr, signedPkr } from "./payouts-data";
 import { Card, Chip, StatCard } from "./ui";
+import type { EntryType, LedgerRow, monthSummary } from "./wallet-view";
 
-// Earnings History (screen 51): the full ledger (design-variants B7). Figures come from payouts-data so they match
-// Earnings, Payouts and Reports; 51's own "Withdrawn 72,500 / Pending Balance 52,500" disagreed with the other screens.
+// Earnings History (screen 51): the full wallet ledger (design-variants B7), from the wallet API (wallet-view.ts).
 
-export function HistoryStats() {
+export function HistoryStats({ available, summary }: { available: number; summary: ReturnType<typeof monthSummary> }) {
   const note = (t: string) => <p className="mt-0.5 text-sm text-muted">{t}</p>;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-      <StatCard icon={<AccountBalanceWalletIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Total Earnings" value={pkr(TOTAL_EARNINGS)} trend="+8%">{note("This Month")}</StatCard>
-      <StatCard icon={<SendMoneyIcon size={30} />} tile="bg-[#e1edff] text-[#2563c9]" label="Withdrawn Amount" value={pkr(WITHDRAWN)}>{note("This Month")}</StatCard>
-      <StatCard icon={<ScheduleIcon size={30} />} tile="bg-[#fff4d9] text-[#c98a00]" label="Available Balance" value={pkr(AVAILABLE_BALANCE)}>{note("Ready for Withdrawal")}</StatCard>
-      <StatCard icon={<ListAltIcon size={30} />} tile="bg-[#efe8ff] text-[#6d3fd1]" label="Total Transactions" value={LEDGER.length}>{note("This Month")}</StatCard>
+      <StatCard icon={<AccountBalanceWalletIcon size={30} />} tile="bg-[#e2f3e9] text-brand" label="Total Earnings" value={formatPkr(summary.earned)} trend={summary.trend}>{note("This Month")}</StatCard>
+      <StatCard icon={<SendMoneyIcon size={30} />} tile="bg-[#e1edff] text-[#2563c9]" label="Withdrawn Amount" value={formatPkr(summary.withdrawn)}>{note("This Month")}</StatCard>
+      <StatCard icon={<ScheduleIcon size={30} />} tile="bg-[#fff4d9] text-[#c98a00]" label="Available Balance" value={formatPkr(available)}>{note("Ready for Withdrawal")}</StatCard>
+      <StatCard icon={<ListAltIcon size={30} />} tile="bg-[#efe8ff] text-[#6d3fd1]" label="Total Transactions" value={summary.count}>{note("This Month")}</StatCard>
     </div>
   );
 }
@@ -57,11 +59,12 @@ const PAGE_SIZE = 5;
 const th = "px-3 py-3 text-left font-semibold whitespace-nowrap text-navy";
 const td = "px-3 py-3 align-middle";
 
-// shortcut: the date range is fixed to the sample month and View has no detail screen (both carry data-pending); wire both with the earnings API.
-export function LedgerTable() {
+// shortcut: the API has no date filter or entry detail, so the table shows the whole ledger and Date range and View carry
+// data-pending; wire them if the wallet API adds either.
+export function LedgerTable({ rows: all }: { rows: LedgerRow[] }) {
   const [tab, setTab] = useState<EntryType | "All">("All");
   const [page, setPage] = useState(1);
-  const rows = LEDGER.filter((e) => tab === "All" || e.type === tab);
+  const rows = all.filter((e) => tab === "All" || e.type === tab);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const pageBtn = "flex size-9 items-center justify-center rounded-full border border-line font-semibold text-navy hover:border-brand disabled:opacity-40 disabled:hover:border-line";
@@ -90,7 +93,7 @@ export function LedgerTable() {
           })}
         </div>
         <button type="button" data-pending="Date ranges" className="inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm text-ink">
-          <CalendarMonthIcon size={18} className="text-brand" /> Dec 01 – Dec 31, 2025 <ExpandMoreIcon size={18} />
+          <CalendarMonthIcon size={18} className="text-brand" /> All time <ExpandMoreIcon size={18} />
         </button>
       </div>
       <div className="overflow-x-auto px-2">
@@ -103,13 +106,13 @@ export function LedgerTable() {
           <tbody>
             {shown.map((e) => (
               <tr key={e.id} className="border-b border-line/70 last:border-0">
-                <td className={`${td} whitespace-nowrap`}>{e.date} • {e.time}</td>
+                <td className={`${td} whitespace-nowrap`}>{formatDate(e.at)} • {formatTime(e.at)}</td>
                 <td className={td}>{e.description}</td>
                 <td className={td}><TypeChip type={e.type} /></td>
                 <td className={`${td} font-semibold whitespace-nowrap ${e.amount < 0 ? "text-[#c62828]" : "text-[#137a46]"}`}>{signedPkr(e.amount)}</td>
                 <td className={td}><MoneyStatusChip status={e.status} /></td>
                 <td className={td}>
-                  <button type="button" data-pending="Transaction details" aria-label={`View ${e.description}, ${e.date}`} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-medium text-navy hover:border-brand">
+                  <button type="button" data-pending="Transaction details" aria-label={`View ${e.description}, ${formatDate(e.at)}`} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-medium text-navy hover:border-brand">
                     <VisibilityIcon size={16} className="text-navy" /> View
                   </button>
                 </td>
@@ -117,7 +120,7 @@ export function LedgerTable() {
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-10 text-center text-muted">No transactions in this period.</td>
+                <td colSpan={6} className="px-3 py-10 text-center text-muted">No transactions yet.</td>
               </tr>
             )}
           </tbody>
@@ -148,46 +151,45 @@ export function LedgerTable() {
   );
 }
 
-// Compact version of Earnings' overview chart, same December points (earnings.tsx), for the right rail.
-const POINTS: [day: number, thousands: number][] = [[1, 16], [4, 30], [7, 44], [11, 47], [14, 45], [17, 59], [20, 78], [25, 80], [31, 88]];
-
-export function EarningsMiniChart() {
+// Compact version of Earnings' overview chart for the right rail: this month's running total (wallet-view.ts).
+export function EarningsMiniChart({ period }: { period: EarningsPeriod }) {
   const W = 380, H = 210, L = 44, R = 366, T = 14, B = 180;
-  const x = (day: number) => L + ((day - 1) / 30) * (R - L);
-  const y = (k: number) => B - (k / 100) * (B - T);
-  const pts = POINTS.map(([d, k]) => [x(d), y(k)] as const);
+  const x = (f: number) => L + f * (R - L);
+  const y = (k: number) => B - (k / period.max) * (B - T);
+  const pts = period.points.map((p) => [x(p.x), y(p.k)] as const);
   const line = pts.map(([px, py], i) => `${i ? "L" : "M"}${px},${py}`).join(" ");
-  const [tx, ty] = pts[6];
+  const [tx, ty] = pts[period.tip];
+  const tip = period.points[period.tip];
 
   return (
     <Card icon={<BarChartIcon size={26} />} title="Earnings Overview">
       <div className="px-3 pb-3">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Earnings this month, rising from PKR 16,000 on Dec 1 to PKR 88,000 on Dec 31" className="h-auto w-full">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={period.description} className="h-auto w-full">
           <defs>
             <linearGradient id="history-area" x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="#1a8a57" stopOpacity="0.24" />
               <stop offset="1" stopColor="#1a8a57" stopOpacity="0.02" />
             </linearGradient>
           </defs>
-          {[0, 25, 50, 75, 100].map((k) => (
-            <g key={k}>
-              <line x1={L} x2={R} y1={y(k)} y2={y(k)} stroke="#e8efeb" />
-              <text x={L - 8} y={y(k) + 4} textAnchor="end" fontSize="12" fill="#3c424c">{k}k</text>
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+            <g key={f}>
+              <line x1={L} x2={R} y1={y(f * period.max)} y2={y(f * period.max)} stroke="#e8efeb" />
+              <text x={L - 8} y={y(f * period.max) + 4} textAnchor="end" fontSize="12" fill="#3c424c">{f * period.max}k</text>
             </g>
           ))}
-          {[1, 7, 14, 21, 31].map((d) => (
-            <text key={d} x={x(d)} y={H - 8} textAnchor="middle" fontSize="12" fill="#3c424c">Dec {d}</text>
+          {period.ticks.map((t) => (
+            <text key={t.label} x={x(t.x)} y={H - 8} textAnchor="middle" fontSize="12" fill="#3c424c">{t.label}</text>
           ))}
           <path d={`${line} L${pts[pts.length - 1][0]},${B} L${pts[0][0]},${B} Z`} fill="url(#history-area)" />
           <path d={line} fill="none" stroke="#137a46" strokeWidth="2.5" strokeLinejoin="round" />
           <line x1={tx} x2={tx} y1={ty} y2={B} stroke="#137a46" strokeDasharray="4 4" />
           {pts.map(([px, py], i) => (
-            <circle key={i} cx={px} cy={py} r={i === 6 ? 5.5 : 4} fill={i === 6 ? "#137a46" : "#fff"} stroke="#137a46" strokeWidth="2.5" />
+            <circle key={i} cx={px} cy={py} r={i === period.tip ? 5.5 : 4} fill={i === period.tip ? "#137a46" : "#fff"} stroke="#137a46" strokeWidth="2.5" />
           ))}
-          <g transform={`translate(${tx - 116},${ty - 21})`}>
+          <g transform={`translate(${Math.min(Math.max(tx - 116, 0), W - 104)},${Math.max(ty - 21, 0)})`}>
             <rect width="104" height="42" rx="8" fill="#fff" stroke="#dfe7e2" />
-            <text x="52" y="18" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1a1d24">PKR 78,000</text>
-            <text x="52" y="34" textAnchor="middle" fontSize="11.5" fill="#3c424c">Dec 20</text>
+            <text x="52" y="18" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1a1d24">{pkr(tip.k * 1000)}</text>
+            <text x="52" y="34" textAnchor="middle" fontSize="11.5" fill="#3c424c">{tip.label}</text>
           </g>
         </svg>
       </div>

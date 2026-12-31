@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import {
-  AccountBalanceIcon,
   AccountBalanceWalletIcon,
   ArrowBackIcon,
   ArrowForwardIcon,
@@ -27,43 +26,36 @@ import {
   VideocamIcon,
   WorkIcon,
 } from "../icons";
-import { dateParts } from "../dashboard/appointments-data";
-import { Avatar, Card, Chip } from "../dashboard/ui";
-import { CLIENT_APPOINTMENTS, PAYMENTS, type Payment, type PaymentMethod, findAdvocate, formatPKR } from "./client-data";
+import { formatDate, formatDateTime, formatPkr, formatTime } from "@/lib/format";
+import { Card, Chip } from "../dashboard/ui";
+import { PersonPhoto } from "../person-photo";
+import { modeLabel } from "./appointments-data";
+import { PAYMENT_STATUS, type PaymentRow, methodName } from "./payments-data";
 
-// Payment History (screen 23) and Payment Details & Receipt (24). Client-side for the tabs and the print button.
-// Provider logos (JazzCash, Easypaisa) are not drawn: official logo files are needed, so each method shows a generic
-// icon and its name. bKash and the other non-Pakistani or unlisted wallets in the mockup are left out.
+// Payment History (screen 23) and Payment Details & Receipt (24), from GET /payments/me (payments-data.ts). Client-side
+// for the tabs and the print button. Provider logos (JazzCash, Easypaisa) are not drawn: official logo files are needed,
+// so each method shows a generic wallet icon and its name. The backend takes wallet payments only.
 
-const METHOD_ICON: Record<PaymentMethod, (size: number) => React.ReactNode> = {
-  JazzCash: (s) => <AccountBalanceWalletIcon size={s} />,
-  Easypaisa: (s) => <AccountBalanceWalletIcon size={s} />,
-  "Bank Transfer": (s) => <AccountBalanceIcon size={s} />,
-  "Debit Card": (s) => <CreditCardIcon size={s} />,
-};
-
-function Method({ method }: { method: PaymentMethod }) {
+function Method({ method }: { method: string }) {
   return (
     <span className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-navy">
-      <span className="text-brand">{METHOD_ICON[method](22)}</span>
-      {method}
+      <span className="text-brand"><AccountBalanceWalletIcon size={22} /></span>
+      {methodName(method)}
     </span>
   );
 }
 
-// Money status per design-variants C6: "Completed" in green ("Success" / "Successful" aren't used).
-function PaymentStatus() {
-  return <Chip tone="green" icon={<CheckCircleIcon size={16} />}>Completed</Chip>;
+// Money statuses per design-variants C6, extended to the payment lifecycle (payments-data.ts).
+function PaymentStatus({ status }: { status: PaymentRow["status"] }) {
+  const s = PAYMENT_STATUS[status];
+  return <Chip tone={s.tone} icon={status === "released" ? <CheckCircleIcon size={16} /> : undefined}>{s.label}</Chip>;
 }
 
-const datePart = (at: string) => at.split(" · ")[0];
-const timePart = (at: string) => at.split(" · ")[1] ?? "";
-
-// The mockup's "Other" tab is dropped: no sample payment falls outside these two kinds.
+// Consultation fees and case fees (accepted proposals) are the two kinds the backend charges.
 const TABS = [
   { key: "all", label: "All Transactions", icon: <ListAltIcon size={20} />, match: () => true },
-  { key: "consultations", label: "Consultations", icon: <VideocamIcon size={20} />, match: (p: Payment) => p.kind === "Consultation" },
-  { key: "services", label: "Legal Services", icon: <DescriptionIcon size={20} />, match: (p: Payment) => p.kind === "Legal Service" },
+  { key: "consultations", label: "Consultations", icon: <VideocamIcon size={20} />, match: (p: PaymentRow) => p.kind === "Consultation" },
+  { key: "cases", label: "Case Fees", icon: <DescriptionIcon size={20} />, match: (p: PaymentRow) => p.kind === "Case Fee" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -71,10 +63,10 @@ type TabKey = (typeof TABS)[number]["key"];
 const th = "px-3 py-3 text-left font-semibold whitespace-nowrap text-navy";
 const td = "px-3 py-3 align-middle";
 
-export function PaymentHistory() {
+export function PaymentHistory({ payments }: { payments: PaymentRow[] }) {
   const [tab, setTab] = useState<TabKey>("all");
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
-  const rows = PAYMENTS.filter(current.match);
+  const rows = payments.filter(current.match);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
@@ -90,7 +82,7 @@ export function PaymentHistory() {
               className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand [&_svg]:text-brand"}`}
             >
               {t.icon}
-              {t.label} ({PAYMENTS.filter(t.match).length})
+              {t.label} ({payments.filter(t.match).length})
             </button>
           );
         })}
@@ -103,12 +95,17 @@ export function PaymentHistory() {
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-3 py-10 text-center text-muted">No payments yet.</td>
+              </tr>
+            )}
             {rows.map((p) => (
               <tr key={p.id} className="border-b border-line/70 last:border-0">
                 <td className={td}>
                   <span className="flex items-center gap-2.5 whitespace-nowrap text-ink">
                     <CalendarMonthIcon size={22} className="shrink-0 text-brand" />
-                    <span>{datePart(p.at)}<br />{timePart(p.at)}</span>
+                    <span>{formatDate(p.at)}<br />{formatTime(p.at)}</span>
                   </span>
                 </td>
                 <td className={td}>
@@ -120,12 +117,12 @@ export function PaymentHistory() {
                     </span>
                   </span>
                 </td>
-                <td className={`${td} font-heading font-bold whitespace-nowrap text-[#137a46]`}>{formatPKR(p.amount)}</td>
+                <td className={`${td} font-heading font-bold whitespace-nowrap text-[#137a46]`}>{formatPkr(p.amountPkr)}</td>
                 <td className={td}><Method method={p.method} /></td>
-                <td className={td}><PaymentStatus /></td>
+                <td className={td}><PaymentStatus status={p.status} /></td>
                 <td className={td}>
                   {/* shortcut: receipt files need a backend (data-pending); generate and download them with the payments API. */}
-                  <button type="button" aria-label={`Download receipt for ${p.title}, ${datePart(p.at)}`} data-pending="Receipt downloads" className="flex size-9 items-center justify-center rounded-full border border-line text-brand hover:border-brand hover:bg-mint">
+                  <button type="button" aria-label={`Download receipt for ${p.title}, ${formatDate(p.at)}`} data-pending="Receipt downloads" className="flex size-9 items-center justify-center rounded-full border border-line text-brand hover:border-brand hover:bg-mint">
                     <DownloadIcon size={20} />
                   </button>
                 </td>
@@ -134,9 +131,9 @@ export function PaymentHistory() {
           </tbody>
         </table>
       </div>
-      {/* All sample payments fit one page. */}
+      {/* shortcut: one page; the API returns the whole history. Add paging if it grows past a few dozen rows. */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-        <p className="text-sm text-ink">Showing 1–{rows.length} of {rows.length} transactions</p>
+        <p className="text-sm text-ink">{rows.length ? `Showing 1–${rows.length} of ${rows.length} transactions` : "No transactions"}</p>
         <nav aria-label="Payment pages" className="flex items-center gap-2">
           <span aria-current="page" className="flex size-9 items-center justify-center rounded-full bg-brand font-heading text-sm font-bold text-white">1</span>
           <button type="button" aria-label="Previous page" disabled className="flex size-9 items-center justify-center rounded-full border border-line text-ink disabled:opacity-40"><ArrowBackIcon size={18} /></button>
@@ -147,20 +144,21 @@ export function PaymentHistory() {
   );
 }
 
-export function PaymentSummary() {
-  const total = PAYMENTS.reduce((s, p) => s + p.amount, 0);
-  const successful = PAYMENTS.filter((p) => p.status === "Completed").length;
+// Total Spent counts money actually taken and kept: held (paid, awaiting confirmation) and released payments.
+export function PaymentSummary({ payments }: { payments: PaymentRow[] }) {
+  const paid = payments.filter((p) => p.status === "held" || p.status === "released");
+  const total = paid.reduce((s, p) => s + p.amountPkr, 0);
+  const refunded = payments.filter((p) => p.status === "refunded").reduce((s, p) => s + p.amountPkr, 0);
   const stats = [
-    { icon: <CalendarMonthIcon size={24} />, value: PAYMENTS.length, label: "Total Trans." },
-    { icon: <CheckCircleIcon size={24} />, value: successful, label: "Successful" },
-    // shortcut: there are no refunds in the sample data; read them from the payments API.
-    { icon: <CreditCardIcon size={24} />, value: formatPKR(0), label: "Refunded" },
+    { icon: <CalendarMonthIcon size={24} />, value: payments.length, label: "Total Trans." },
+    { icon: <CheckCircleIcon size={24} />, value: paid.length, label: "Successful" },
+    { icon: <CreditCardIcon size={24} />, value: formatPkr(refunded), label: "Refunded" },
   ];
   return (
     <Card icon={<BarChartIcon size={26} />} title="Payment Summary">
       <div className="px-5 pt-2 pb-5">
         <p className="text-center">
-          <span className="block font-heading text-[32px] leading-tight font-extrabold text-navy">{formatPKR(total)}</span>
+          <span className="block font-heading text-[32px] leading-tight font-extrabold text-navy">{formatPkr(total)}</span>
           <span className="text-[15px] text-ink">Total Spent</span>
         </p>
         <ul className="mt-4 grid grid-cols-3 divide-x divide-line border-t border-line pt-4 text-center">
@@ -182,11 +180,8 @@ export function PaymentSummary() {
 
 // ——— Payment Details & Receipt (24) ———
 
-const appointmentFor = (p: Payment) => (p.advocateId ? CLIENT_APPOINTMENTS.find((a) => a.advocateId === p.advocateId) : undefined);
-
-export function PaymentDetails({ p }: { p: Payment }) {
-  const advocate = p.advocateId ? findAdvocate(p.advocateId) : undefined;
-  const apt = appointmentFor(p);
+export function PaymentDetails({ p }: { p: PaymentRow }) {
+  const status = PAYMENT_STATUS[p.status];
   const row = "grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 border-b border-line py-3 last:border-0 sm:grid-cols-[auto_170px_1fr]";
   const label = "text-[15px] text-ink";
   const value = "col-span-2 text-[15px] text-navy sm:col-span-1";
@@ -195,25 +190,25 @@ export function PaymentDetails({ p }: { p: Payment }) {
     <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
       <div className="m-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-linear-to-r from-[#e8f5ed] to-[#f4faf6] p-4">
         <div className="flex items-center gap-3">
-          <CheckCircleIcon size={44} className="shrink-0 text-brand" />
+          {p.status === "failed" ? <InfoIcon size={44} className="shrink-0 text-[#c62828]" /> : <CheckCircleIcon size={44} className="shrink-0 text-brand" />}
           <div>
-            <p className="font-heading text-xl font-bold text-brand">Payment Successful</p>
-            <p className="text-sm text-ink">Your payment has been processed successfully.</p>
+            <p className="font-heading text-xl font-bold text-brand">{status.banner}</p>
+            <p className="text-sm text-ink">{status.text}</p>
           </div>
         </div>
         <p className="rounded-xl bg-white/80 px-4 py-2 text-center">
           <span className="block text-[13px] text-ink">Transaction ID</span>
-          <span className="font-heading text-sm font-bold break-all text-navy">#{p.id}</span>
+          <span className="font-heading text-sm font-bold break-all text-navy">#{p.id.slice(0, 8).toUpperCase()}</span>
         </p>
       </div>
 
-      <div className="px-5 pb-2">
+<div className="px-5 pb-2">
         <h2 className="flex items-center gap-3 font-heading text-lg font-bold text-navy"><InfoIcon size={24} className="text-brand" /> Transaction Information</h2>
         <dl className="mt-1">
           <div className={row}>
             <CalendarMonthIcon size={22} className="text-brand" />
             <dt className={label}>Date &amp; Time</dt>
-            <dd className={value}>{p.at.replace(" · ", " • ")}</dd>
+            <dd className={value}>{formatDateTime(p.at)}</dd>
           </div>
           <div className={row}>
             <CreditCardIcon size={22} className="text-brand" />
@@ -223,7 +218,7 @@ export function PaymentDetails({ p }: { p: Payment }) {
           <div className={row}>
             <PaymentsIcon size={22} className="text-brand" />
             <dt className={label}>Amount Paid</dt>
-            <dd className={`${value} font-heading text-2xl font-extrabold text-[#137a46]`}>{formatPKR(p.amount)}</dd>
+            <dd className={`${value} font-heading text-2xl font-extrabold text-[#137a46]`}>{formatPkr(p.amountPkr)}</dd>
           </div>
           <div className={row}>
             <AccountBalanceWalletIcon size={22} className="text-brand" />
@@ -233,7 +228,7 @@ export function PaymentDetails({ p }: { p: Payment }) {
           <div className={row}>
             <ScheduleIcon size={22} className="text-brand" />
             <dt className={label}>Status</dt>
-            <dd className={value}><PaymentStatus /></dd>
+            <dd className={value}><PaymentStatus status={p.status} /></dd>
           </div>
         </dl>
 
@@ -242,31 +237,31 @@ export function PaymentDetails({ p }: { p: Payment }) {
           <div className={row}>
             <BalanceIcon size={22} className="text-brand" />
             <dt className={label}>Service Type</dt>
-            <dd className={value}>{p.kind === "Consultation" ? `${apt ? `${apt.mode} ` : ""}Consultation` : "Legal Service"}</dd>
+            <dd className={value}>{p.consultation ? modeLabel(p.consultation.mode) : p.kind}</dd>
           </div>
           <div className={row}>
             <DescriptionIcon size={22} className="text-brand" />
             <dt className={label}>Service</dt>
             <dd className={value}>{p.detail}</dd>
           </div>
-          {advocate && (
+          {p.lawyer && (
             <div className={row}>
               <PersonIcon size={22} className="text-brand" />
               <dt className={label}>Advocate</dt>
               <dd className={`${value} flex items-center gap-3`}>
-                <Avatar name={advocate.name} photo={advocate.photo} size={44} />
+                <PersonPhoto name={p.lawyer.name} photoUrl={p.lawyer.photoUrl} px={44} className="size-11 rounded-full" />
                 <span className="min-w-0">
-                  <span className="block font-heading font-bold text-navy">{advocate.name}</span>
-                  <span className="text-[13px] text-body">Advocate – {advocate.city}</span>
+                  <span className="block font-heading font-bold text-navy">{p.lawyer.name}</span>
+                  {p.lawyer.city && <span className="text-[13px] text-body">Advocate – {p.lawyer.city}</span>}
                 </span>
               </dd>
             </div>
           )}
-          {apt && (
+          {p.consultation && (
             <div className={row}>
               <CalendarMonthIcon size={22} className="text-brand" />
               <dt className={label}>Consultation Date</dt>
-              <dd className={value}>{dateParts(apt.date).long} • {apt.start} – {apt.end}</dd>
+              <dd className={value}>{formatDateTime(p.consultation.scheduledAt)}</dd>
             </div>
           )}
         </dl>
@@ -304,13 +299,13 @@ function Barcode({ code }: { code: string }) {
   );
 }
 
-export function PaymentReceipt({ p }: { p: Payment }) {
+export function PaymentReceipt({ p }: { p: PaymentRow }) {
   const rows: [string, React.ReactNode][] = [
-    ["Transaction ID", <span key="id" className="font-semibold break-all">#{p.id}</span>],
-    ["Date & Time", p.at.replace(" · ", " – ")],
-    ["Amount", <span key="amount" className="font-heading text-2xl font-extrabold text-navy">{formatPKR(p.amount)}</span>],
+    ["Transaction ID", <span key="id" className="font-semibold break-all">#{p.id.slice(0, 8).toUpperCase()}</span>],
+    ["Date & Time", formatDateTime(p.at)],
+    ["Amount", <span key="amount" className="font-heading text-2xl font-extrabold text-navy">{formatPkr(p.amountPkr)}</span>],
     ["Payment Method", <Method key="method" method={p.method} />],
-    ["Status", <PaymentStatus key="status" />],
+    ["Status", <PaymentStatus key="status" status={p.status} />],
   ];
   const outline = "inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-brand bg-white px-4 py-2.5 font-heading text-sm font-bold text-brand hover:bg-mint";
 
