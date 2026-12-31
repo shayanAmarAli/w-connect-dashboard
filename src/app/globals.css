@@ -25,6 +25,8 @@
 body {
   background: #fff;
   color: var(--color-ink);
+  /* API text (names, titles, file names) can hold a word longer than its box; break it rather than push the page wide. */
+  overflow-wrap: break-word;
 }
 
 /* Native dropdowns: the browser's own arrow hugs the right border and ignores padding, so hide it and draw the same
