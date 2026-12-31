@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshIcon } from "../icons";
+import { InfoIcon, RefreshIcon } from "../icons";
 
 // Loading and error states for the dashboard pages (app/{advocate,client}/loading.tsx and error.tsx), which read the API.
 
@@ -22,5 +22,15 @@ export function PageError({ retry }: { retry: () => void }) {
         <RefreshIcon size={20} /> Try again
       </button>
     </div>
+  );
+}
+
+/** A part of the page that couldn't load while the rest did. */
+export function PartialNotice({ children }: { children: React.ReactNode }) {
+  return (
+    <p role="status" className="flex items-center gap-2.5 rounded-xl border border-[#f3d9a4] bg-[#fff8e6] px-4 py-2.5 text-sm text-ink">
+      <InfoIcon size={20} className="shrink-0 text-[#b7791f]" />
+      <span>{children}</span>
+    </p>
   );
 }

@@ -15,7 +15,8 @@ export default async function BriefDetailsPage({ params }: PageProps<"/client/br
   if (!p) notFound();
   const chosen = p.proposals.find((x) => x.status === "accepted");
   const matter = chosen?.matterId ? (await getMatter(chosen.matterId))?.matter : undefined;
-  const docs = matter ? await getDocuments(matter.id) : [];
+  // The files are a side card: if they fail, the brief still shows and the card says so.
+  const docs = matter ? await getDocuments(matter.id).catch(() => null) : [];
 
   return (
     <>

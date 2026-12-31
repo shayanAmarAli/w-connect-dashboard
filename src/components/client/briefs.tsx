@@ -362,10 +362,12 @@ export function AssignedAdvocate({ x }: { x: ProposalView }) {
 }
 
 /** The files on the brief's matter, once an advocate is assigned (before that, a brief has no files). */
-export function RelatedDocuments({ matterId, docs }: { matterId?: string; docs: MatterDocument[] }) {
+export function RelatedDocuments({ matterId, docs }: { matterId?: string; docs: MatterDocument[] | null }) {
   return (
     <Card icon={<AttachFileIcon size={26} />} title="Related Documents">
-      {docs.length === 0 || !matterId ? (
+      {docs === null ? (
+        <p className="px-5 pt-1 pb-5 text-sm text-muted">The case files couldn&apos;t be loaded. Refresh the page to try again.</p>
+      ) : docs.length === 0 || !matterId ? (
         <p className="px-5 pt-1 pb-5 text-sm text-muted">{matterId ? "No documents shared on this case yet." : "Documents can be shared once an advocate is assigned."}</p>
       ) : (
         <ul className="px-5 pb-2">

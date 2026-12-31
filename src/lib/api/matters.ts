@@ -96,17 +96,26 @@ export type MatterFile = MatterDocument & { matter: Pick<MatterView, "id" | "tit
 const MAX_MATTERS = 30;
 const BATCH = 5;
 
-/** Every document across the user's matters, newest first, each with its matter. */
-export async function getAllDocuments(role: MatterRole): Promise<{ matters: MatterView[]; files: MatterFile[] }> {
+/**
+ * Every document across the user's matters, newest first, each with its matter. One matter's files failing to load
+ * doesn't sink the page: it's counted in `missing` so the page can say so. If every matter fails, the error propagates.
+ */
+export async function getAllDocuments(role: MatterRole): Promise<{ matters: MatterView[]; files: MatterFile[]; missing: number }> {
   const matters = await getMatters(role);
   const recent = matters.toSorted((a, b) => (b.lastActivityAt ?? b.openedAt).localeCompare(a.lastActivityAt ?? a.openedAt)).slice(0, MAX_MATTERS);
   const files: MatterFile[] = [];
+  const failures: unknown[] = [];
   for (let i = 0; i < recent.length; i += BATCH) {
     const batch = recent.slice(i, i + BATCH);
-    const docs = await Promise.all(batch.map((m) => getDocuments(m.id)));
-    batch.forEach(({ id, title, clientName, lawyerName }, j) => files.push(...docs[j].map((d) => ({ ...d, matter: { id, title, clientName, lawyerName } }))));
+    const docs = await Promise.allSettled(batch.map((m) => getDocuments(m.id)));
+    batch.forEach(({ id, title, clientName, lawyerName }, j) => {
+      const r = docs[j];
+      if (r.status === "rejected") failures.push(r.reason);
+      else files.push(...r.value.map((d) => ({ ...d, matter: { id, title, clientName, lawyerName } })));
+    });
   }
-  return { matters, files: files.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)) };
+  if (recent.length > 0 && failures.length === recent.length) throw failures[0];
+  return { matters, files: files.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)), missing: failures.length };
 }
 
 export const getProblems = () => get<ProblemView[]>("/problems/me");
