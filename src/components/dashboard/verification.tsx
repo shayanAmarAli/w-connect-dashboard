@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import {
   ArrowForwardIcon,
   BalanceIcon,
@@ -55,8 +56,8 @@ export function VerificationStatus() {
   );
 }
 
-// shortcut: Edit Details, View All Documents and View History have no page or backend yet (data-pending shows a notice);
-// wire them when KYC editing exists.
+// shortcut: Edit Details and View History have no page or backend yet (data-pending shows a notice); wire them when KYC
+// editing exists. View All Documents opens Verification Status (62).
 export function KycDetails() {
   return (
     <Card icon={<PersonIcon size={26} />} title="Your KYC Details" action={<button type="button" data-pending="Editing KYC details" className={linkButton}>Edit Details <ArrowForwardIcon size={18} /></button>}>
@@ -94,7 +95,7 @@ export function KycDetails() {
 
 export function VerifiedDocuments() {
   return (
-    <Card icon={<DescriptionIcon size={26} />} title="Verified Documents" action={<button type="button" data-pending="Verified documents" className={linkButton}>View All Documents <ArrowForwardIcon size={18} /></button>}>
+    <Card icon={<DescriptionIcon size={26} />} title="Verified Documents" action={<Link href="/advocate/verification/status" className={linkButton}>View All Documents <ArrowForwardIcon size={18} /></Link>}>
       <ul className="grid grid-cols-2 gap-3 px-5 pt-2 pb-5 md:grid-cols-4">
         {VERIFIED_DOCUMENTS.map((d) => (
           <li key={d.label} className="flex flex-col items-center gap-2 rounded-xl border border-line p-4 text-center">
@@ -145,7 +146,7 @@ export function VerificationBenefits() {
   );
 }
 
-// shortcut: Update Information has no form or backend yet (data-pending shows a notice); link it to the KYC edit flow once it is designed.
+// Update Information opens KYC Document Submission (61) to upload a fresh set of documents.
 export function UpdateInfo() {
   return (
     <section className="relative overflow-hidden rounded-2xl border border-line bg-linear-to-br from-[#f4faf6] to-[#dff0e6] p-5 shadow-soft">
@@ -155,9 +156,9 @@ export function UpdateInfo() {
           <SyncIcon size={26} className="text-brand" /> Need to Update Your Info?
         </h2>
         <p className="mt-1 text-[15px] text-ink">If your information has changed, please update your details.</p>
-        <button type="button" data-pending="Updating KYC information" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+        <Link href="/advocate/verification/submit" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
           <EditIcon size={18} /> Update Information <ArrowForwardIcon size={18} />
-        </button>
+        </Link>
       </div>
     </section>
   );

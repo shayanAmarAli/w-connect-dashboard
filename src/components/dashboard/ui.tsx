@@ -25,10 +25,11 @@ import { HomeCrumb, SupportLink } from "./section-links";
 // Page banner: breadcrumb pill, round icon tile, title and subtitle on the left; still-life photo on the right that fades
 // into the mint background (generated photo, asset B1).
 // Without an icon it is the welcome hero of the dashboard home (screen 31). `parents` are breadcrumb levels between Home and
-// this page; `badge` sits at the banner's bottom right (e.g. an appointment's status on screen 42).
+// this page; `badge` sits at the banner's bottom right (e.g. an appointment's status on screen 42); `tone="danger"` turns the
+// icon tile red (a rejected document, screen 63).
 type Crumb = { label: string; href: string };
 
-export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge }: { crumb: string; parents?: Crumb[]; icon?: React.ReactNode; title: string; subtitle: string; badge?: React.ReactNode }) {
+export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge, tone = "brand" }: { crumb: string; parents?: Crumb[]; icon?: React.ReactNode; title: string; subtitle: string; badge?: React.ReactNode; tone?: "brand" | "danger" }) {
   return (
     <section className="relative overflow-hidden bg-linear-to-r from-white via-[#f3f9f5] to-mint">
       <Image
@@ -68,8 +69,8 @@ export function PageBanner({ crumb, parents = [], icon, title, subtitle, badge }
         </nav>
         <div className="mt-3 flex items-center gap-5">
           {icon && (
-            <span className="flex size-[88px] shrink-0 items-center justify-center rounded-full bg-mint-strong/80">
-              <span className="flex size-[68px] items-center justify-center rounded-full bg-brand text-white">{icon}</span>
+            <span className={`flex size-[88px] shrink-0 items-center justify-center rounded-full ${tone === "danger" ? "bg-[#fbdcdc]" : "bg-mint-strong/80"}`}>
+              <span className={`flex size-[68px] items-center justify-center rounded-full text-white ${tone === "danger" ? "bg-[#e53935]" : "bg-brand"}`}>{icon}</span>
             </span>
           )}
           <div className="min-w-0">

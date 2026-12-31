@@ -1,6 +1,7 @@
 // Sample notifications for advocate "Ayesha Khan" (screen 47), built from the shared appointments, conversations and
 // documents so a notification never disagrees with the page it opens. Three are unread, matching the bell and sidebar badge.
 import { APPOINTMENTS, dateParts, findAppointment } from "./appointments-data";
+import { KYC_REJECTION, findKycDocument } from "./kyc-data";
 import { CONVERSATIONS } from "./messages-data";
 import { findClient, findDocument } from "./sample-data";
 
@@ -63,6 +64,12 @@ const updates: Notification[] = [
         link: { label: "View Appointment", href: `/advocate/appointments/${confirmed.id}` },
       } satisfies Notification]
     : []),
+  {
+    // Read, so the unread badge stays at three. Same rejection as screen 63 (kyc-data).
+    id: "kyc-rejected-bar-council", tab: "updates", icon: "document", title: "Document Not Approved",
+    text: `Your ${findKycDocument(KYC_REJECTION.document).label} was not approved: ${KYC_REJECTION.reason.charAt(0).toLowerCase()}${KYC_REJECTION.reason.slice(1)}`,
+    at: KYC_REJECTION.at.replace(" • ", " · "), unread: false, link: { label: "Resubmit Document", href: "/advocate/verification/resubmit" },
+  },
   {
     id: "review-hina-khan", tab: "updates", icon: "star", title: "New Review Received", text: "5 Stars from Hina Khan",
     at: "Dec 17, 2025 · 06:40 PM", unread: false, link: { label: "View Reviews", href: "/advocate/reviews" },

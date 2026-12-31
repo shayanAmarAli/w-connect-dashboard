@@ -43,7 +43,7 @@ public/images/                          generated banner photo, portraits (peopl
 | Schedule | `/advocate/calendar`, `/advocate/availability`, `/advocate/availability/slot` |
 | Communication | `/advocate/messages`, `/advocate/notifications`, `/advocate/documents`, `/advocate/documents/[id]` |
 | Money | `/advocate/earnings`, `/advocate/earnings/history`, `/advocate/payouts`, `/advocate/payouts/withdraw` (→ `/confirm` → `/done`) |
-| Account | `/advocate/profile`, `/advocate/reviews`, `/advocate/verification`, `/advocate/settings`, `/advocate/settings/notifications` |
+| Account | `/advocate/profile`, `/advocate/reviews`, `/advocate/verification` (→ KYC `/submit`, `/status`, `/resubmit`), `/advocate/settings`, `/advocate/settings/notifications` |
 
 **Client routes** (signed-in client: Hassan Raza):
 
