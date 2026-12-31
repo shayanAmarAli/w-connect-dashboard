@@ -6,8 +6,6 @@ import { useState } from "react";
 import type { MatterDocument, MatterFile } from "@/lib/api/matters";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import {
-  ArrowBackIcon,
-  ArrowForwardIcon,
   AttachFileIcon,
   BoltIcon,
   ChatIcon,
@@ -36,6 +34,7 @@ import {
 import { DOC_TYPE_LABEL, OpenFileButton, UploadDocumentForm, fileKind } from "./matter-ui";
 import { caseRef } from "./cases";
 import type { DocumentKind } from "./sample-data";
+import { Pager, usePage } from "./pager";
 import { Card, Chip, ViewAll } from "./ui";
 
 // Documents (screen 37) and Document Details (43; design-variants B10), from the files on the advocate's matters. Every
@@ -78,6 +77,7 @@ export function DocumentsBrowser({ files, matters, me }: { files: MatterFile[]; 
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
   const q = query.trim().toLowerCase();
   const rows = files.filter(current.match).filter((d) => !q || [d.name, d.matter.title, d.matter.clientName, caseRef(d.matter.id), DOC_TYPE_LABEL[d.docType]].some((v) => v?.toLowerCase().includes(q)));
+  const { page, pages, setPage, shown, from } = usePage(rows, 20);
   const selected = files.find((d) => d.id === selectedId);
   const allChecked = rows.length > 0 && rows.every((d) => checked.includes(d.id));
   const toggle = (id: string) => setChecked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -137,7 +137,7 @@ export function DocumentsBrowser({ files, matters, me }: { files: MatterFile[]; 
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((d) => {
+                  {shown.map((d) => {
                     const active = d.id === selectedId;
                     return (
                       <tr key={d.id} className={`border-b border-line/70 last:border-0 ${active ? "bg-mint/60" : ""}`}>
@@ -177,14 +177,9 @@ export function DocumentsBrowser({ files, matters, me }: { files: MatterFile[]; 
             </div>
           )}
 
-          {/* The API returns every file at once, so there is one page. */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-            <nav aria-label="Document pages" className="flex items-center gap-2">
-              <button type="button" aria-label="Previous page" disabled className="flex size-9 items-center justify-center rounded-full border border-line text-ink disabled:opacity-40"><ArrowBackIcon size={18} /></button>
-              <span aria-current="page" className="flex size-9 items-center justify-center rounded-full bg-brand font-heading text-sm font-bold text-white">1</span>
-              <button type="button" aria-label="Next page" disabled className="flex size-9 items-center justify-center rounded-full border border-line text-ink disabled:opacity-40"><ArrowForwardIcon size={18} /></button>
-            </nav>
-            <p className="text-sm text-ink">{rows.length ? `Showing 1–${rows.length} of ${rows.length} documents` : "No documents"}</p>
+            <Pager page={page} pages={pages} onPage={setPage} label="Document pages" />
+            <p className="text-sm text-ink">{rows.length ? `Showing ${from}–${from + shown.length - 1} of ${rows.length} documents` : "No documents"}</p>
           </div>
         </section>
 

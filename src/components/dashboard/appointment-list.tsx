@@ -5,6 +5,7 @@ import { useState } from "react";
 import { formatPkr, formatTime } from "@/lib/format";
 import { CancelIcon, CheckCircleIcon, ListAltIcon, PaidIcon, ScheduleIcon, TodayIcon, VisibilityIcon } from "../icons";
 import { PersonPhoto } from "../person-photo";
+import { Pager, usePage } from "./pager";
 import { type Appointment, ConsultationChip, MODE_LABEL, endOf, instantParts, isCancelled, isDone, isUpcoming } from "./consultation-status";
 
 // Appointments list with filter tabs (screen 35), from GET /consultations/assigned. Upcoming is soonest first; the others
@@ -24,6 +25,7 @@ export function AppointmentList({ appointments }: { appointments: Appointment[] 
   const rows = appointments
     .filter(current.match)
     .sort((a, b) => (tab === "upcoming" ? a.scheduledAt.localeCompare(b.scheduledAt) : b.scheduledAt.localeCompare(a.scheduledAt)));
+  const { page, pages, setPage, shown, from } = usePage(rows, 10);
 
   // Phones (below md): a four-column count switcher (equal columns from 360px; under that each fits its label) and one card
   // per appointment on the page background.
@@ -39,7 +41,10 @@ export function AppointmentList({ appointments }: { appointments: Appointment[] 
               key={t.key}
               type="button"
               aria-pressed={active}
-              onClick={() => setTab(t.key)}
+              onClick={() => {
+                setTab(t.key);
+                setPage(1);
+              }}
               className={`flex flex-auto flex-col items-center rounded-xl px-1 py-2 text-[13px] font-semibold min-[360px]:flex-1 md:inline-flex md:flex-none md:flex-row md:gap-2 md:border md:px-4 md:text-sm ${active ? "bg-brand text-white md:border-brand [&_svg]:text-white" : "text-ink hover:bg-mint md:border-line md:bg-white md:hover:border-brand md:hover:bg-white"}`}
             >
               <span className="font-heading text-lg leading-tight font-extrabold md:hidden">{count}</span>
@@ -57,10 +62,16 @@ export function AppointmentList({ appointments }: { appointments: Appointment[] 
         <p className="rounded-2xl border border-line bg-white px-5 py-10 text-center text-sm text-muted md:rounded-none md:border-0">No {current.label.toLowerCase()} appointments.</p>
       ) : (
         <ul className="flex flex-col gap-3 md:block md:px-3 md:pb-1">
-          {rows.map((a) => (
+          {shown.map((a) => (
             <Row key={a.id} a={a} />
           ))}
         </ul>
+      )}
+      {pages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 md:border-t md:border-line md:px-4 md:py-3">
+          <Pager page={page} pages={pages} onPage={setPage} label="Appointment pages" />
+          <p className="text-sm text-ink">Showing {from}–{from + shown.length - 1} of {rows.length} appointments</p>
+        </div>
       )}
     </section>
   );

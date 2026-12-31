@@ -17,6 +17,7 @@ import {
   StarIcon,
 } from "../icons";
 import { markAllNotificationsRead, markNotificationRead } from "../notification-actions";
+import { Pager } from "./pager";
 import { Chip } from "./ui";
 
 // Notifications (screen 47; design-variants B10): filterable list with a detail pane, from GET /notifications (the page
@@ -137,25 +138,7 @@ export function NotificationCenter({ notifications: list }: { notifications: Not
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-          <nav aria-label="Notification pages" className="flex items-center gap-2">
-            <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)} className="flex size-9 items-center justify-center rounded-full border border-line text-ink hover:border-brand disabled:opacity-40">
-              <ArrowBackIcon size={18} />
-            </button>
-            {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-current={p === page ? "page" : undefined}
-                onClick={() => setPage(p)}
-                className={`flex size-9 items-center justify-center rounded-full border font-heading text-sm font-bold ${p === page ? "border-brand bg-brand text-white" : "border-line text-ink hover:border-brand"}`}
-              >
-                {p}
-              </button>
-            ))}
-            <button type="button" aria-label="Next page" disabled={page === pages} onClick={() => setPage(page + 1)} className="flex size-9 items-center justify-center rounded-full border border-line text-ink hover:border-brand disabled:opacity-40">
-              <ArrowForwardIcon size={18} />
-            </button>
-          </nav>
+          <Pager page={page} pages={pages} onPage={setPage} label="Notification pages" />
           <p className="text-sm text-ink">
             {rows.length === 0 ? "No notifications" : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + shown.length} of ${rows.length} notifications`}
           </p>

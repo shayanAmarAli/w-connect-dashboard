@@ -6,8 +6,6 @@ import {
   ArrowUpwardIcon,
   BarChartIcon,
   CalendarMonthIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   ExpandMoreIcon,
   ListAltIcon,
   PaymentsIcon,
@@ -18,6 +16,7 @@ import {
 } from "../icons";
 import { formatDate, formatPkr, formatTime } from "@/lib/format";
 import type { EarningsPeriod } from "./earnings-periods";
+import { Pager } from "./pager";
 import { MoneyStatusChip } from "./payouts";
 import { pkr, signedPkr } from "./payouts-data";
 import { Card, Chip, StatCard } from "./ui";
@@ -67,7 +66,6 @@ export function LedgerTable({ rows: all }: { rows: LedgerRow[] }) {
   const rows = all.filter((e) => tab === "All" || e.type === tab);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const pageBtn = "flex size-9 items-center justify-center rounded-full border border-line font-semibold text-navy hover:border-brand disabled:opacity-40 disabled:hover:border-line";
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
@@ -126,27 +124,12 @@ export function LedgerTable({ rows: all }: { rows: LedgerRow[] }) {
           </tbody>
         </table>
       </div>
-      <nav aria-label="Transactions pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => setPage(page - 1)} className={pageBtn}><ChevronLeftIcon size={20} /></button>
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-label={`Page ${n}`}
-              aria-current={n === page ? "page" : undefined}
-              onClick={() => setPage(n)}
-              className={n === page ? "flex size-9 items-center justify-center rounded-full bg-brand font-semibold text-white" : pageBtn}
-            >
-              {n}
-            </button>
-          ))}
-          <button type="button" aria-label="Next page" disabled={page === pages} onClick={() => setPage(page + 1)} className={pageBtn}><ChevronRightIcon size={20} /></button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
+        <Pager page={page} pages={pages} onPage={setPage} label="Transactions pages" />
         <p className="text-sm text-ink">
           {rows.length ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + shown.length} of ${rows.length} transactions` : "No transactions"}
         </p>
-      </nav>
+      </div>
     </section>
   );
 }

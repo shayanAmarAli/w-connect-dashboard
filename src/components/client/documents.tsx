@@ -5,8 +5,6 @@ import { useState } from "react";
 import type { DocType, MatterDocument, MatterFile } from "@/lib/api/matters";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import {
-  ArrowBackIcon,
-  ArrowForwardIcon,
   BalanceIcon,
   BoltIcon,
   CalendarMonthIcon,
@@ -29,6 +27,7 @@ import {
 } from "../icons";
 import { DOC_TYPE_LABEL, OpenFileButton, UploadDocumentForm, fileKind } from "../dashboard/matter-ui";
 import { Card, Chip } from "../dashboard/ui";
+import { Pager, usePage } from "../dashboard/pager";
 
 // My Documents (screen 25) and Document Details (26; design-variants B10 uses the advocate's info column + preview, so
 // the page reuses its DocumentViewer), from the files on the client's matters. Every file on a matter is shared with its
@@ -86,6 +85,7 @@ export function DocumentsTable({ files }: { files: MatterFile[] }) {
   const [tab, setTab] = useState<TabKey>("all");
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
   const rows = files.filter(current.match);
+  const { page, pages, setPage, shown, from } = usePage(rows, 20);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
@@ -97,7 +97,10 @@ export function DocumentsTable({ files }: { files: MatterFile[] }) {
               key={t.key}
               type="button"
               aria-pressed={active}
-              onClick={() => setTab(t.key)}
+              onClick={() => {
+                setTab(t.key);
+                setPage(1);
+              }}
               className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand text-white" : "border-line bg-white text-ink hover:border-brand [&_svg]:text-brand"}`}
             >
               {t.icon}
@@ -117,9 +120,9 @@ export function DocumentsTable({ files }: { files: MatterFile[] }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((d, i) => (
+              {shown.map((d, i) => (
                 <tr key={d.id} className="border-b border-line/70 last:border-0">
-                  <td className={`${td} text-ink`}>{i + 1}</td>
+                  <td className={`${td} text-ink`}>{from + i}</td>
                   <td className={td}>
                     <span className="flex items-center gap-3">
                       <span className="shrink-0">{kindIcon(d.name, 30)}</span>
@@ -145,14 +148,9 @@ export function DocumentsTable({ files }: { files: MatterFile[] }) {
           </table>
         </div>
       )}
-      {/* The API returns every file at once, so there is one page. */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-        <p className="text-sm text-ink">{rows.length ? `Showing 1–${rows.length} of ${rows.length} documents` : "No documents"}</p>
-        <nav aria-label="Document pages" className="flex items-center gap-2">
-          <span aria-current="page" className="flex size-9 items-center justify-center rounded-full bg-brand font-heading text-sm font-bold text-white">1</span>
-          <button type="button" aria-label="Previous page" disabled className="flex size-9 items-center justify-center rounded-full border border-line text-ink disabled:opacity-40"><ArrowBackIcon size={18} /></button>
-          <button type="button" aria-label="Next page" disabled className="flex size-9 items-center justify-center rounded-full border border-line text-ink disabled:opacity-40"><ArrowForwardIcon size={18} /></button>
-        </nav>
+        <p className="text-sm text-ink">{rows.length ? `Showing ${from}–${from + shown.length - 1} of ${rows.length} documents` : "No documents"}</p>
+        <Pager page={page} pages={pages} onPage={setPage} label="Document pages" />
       </div>
     </section>
   );

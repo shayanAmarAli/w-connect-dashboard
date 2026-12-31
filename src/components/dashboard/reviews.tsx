@@ -1,6 +1,7 @@
 import { BarChartIcon, ChatIcon, CheckCircleIcon, StarIcon, ThumbUpIcon, VerifiedUserIcon, WorkspacePremiumIcon } from "../icons";
 import { formatDate } from "@/lib/format";
 import type { MyReview } from "@/lib/api/reviews";
+import { PagedList } from "./pager";
 import { ReviewReply } from "./review-reply";
 import { Avatar, Card, StatCard } from "./ui";
 
@@ -48,8 +49,12 @@ export function ClientReviews({ reviews }: { reviews: MyReview[] }) {
       {reviews.length === 0 ? (
         <p className="px-5 py-10 text-center text-sm text-muted">No reviews yet. Clients can review you after a completed consultation or case.</p>
       ) : (
-        <ul className="px-5 pb-2">
-          {reviews.map((r) => {
+        <PagedList
+          className="px-5 pb-2"
+          size={10}
+          label="Review pages"
+          noun="reviews"
+          items={reviews.map((r) => {
             const heading = r.matter ?? "Consultation";
             return (
               <li key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-4 last:border-0">
@@ -79,7 +84,7 @@ export function ClientReviews({ reviews }: { reviews: MyReview[] }) {
               </li>
             );
           })}
-        </ul>
+        />
       )}
     </Card>
   );
