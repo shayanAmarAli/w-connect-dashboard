@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CLIENT_DOCUMENTS, findClientDocument } from "@/components/client/client-data";
-import { ClientDocumentPage, DocumentActions, DocumentInformation, DocumentSecure } from "@/components/client/documents";
+import { DocumentActions, DocumentInformation, DocumentSecure } from "@/components/client/documents";
 import { DocumentViewer } from "@/components/dashboard/document-viewer";
+import { FilePreview } from "@/components/dashboard/documents";
 import { PageBanner } from "@/components/dashboard/ui";
 import { ArrowBackIcon, DescriptionIcon } from "@/components/icons";
+import { getDocumentUrl, getDocuments, getMatter } from "@/lib/api/matters";
 
 export const metadata: Metadata = { title: "Document Details — WakeelConnect" };
 
-// Every sample document gets a prerendered page; other ids are a 404.
-export function generateStaticParams() {
-  return CLIENT_DOCUMENTS.map((d) => ({ id: d.id }));
-}
-
-// Document Details (screen 26; design-variants B10): the advocate layout, info and actions beside a large preview.
-export default async function ClientDocumentDetailsPage({ params }: { params: Promise<{ id: string }> }) {
-  const d = findClientDocument((await params).id);
+// Document Details (screen 26; design-variants B10): the advocate layout, info and actions beside the file preview.
+// /client/documents/<file id>?matter=<matter id>; a file that isn't on one of the user's matters as client is a 404.
+export default async function ClientDocumentDetailsPage({ params, searchParams }: PageProps<"/client/documents/[id]">) {
+  const [{ id }, { matter: matterId }] = await Promise.all([params, searchParams]);
+  const detail = typeof matterId === "string" ? await getMatter(matterId) : null;
+  if (detail?.myRole !== "client") notFound();
+  const m = detail.matter;
+  const d = (await getDocuments(m.id)).find((x) => x.id === id);
   if (!d) notFound();
+  const link = await getDocumentUrl(m.id, d.id);
 
   return (
     <>
@@ -34,12 +36,12 @@ export default async function ClientDocumentDetailsPage({ params }: { params: Pr
         </Link>
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[400px_1fr]">
           <div className="flex flex-col gap-5">
-            <DocumentInformation d={d} />
-            <DocumentActions d={d} />
-            <DocumentSecure d={d} />
+            <DocumentInformation d={d} matter={{ id: m.id, title: m.title, lawyerName: m.lawyerName }} />
+            <DocumentActions d={d} matterId={m.id} />
+            <DocumentSecure lawyerName={m.lawyerName} />
           </div>
-          <DocumentViewer>
-            <ClientDocumentPage d={d} />
+          <DocumentViewer file={{ matterId: m.id, documentId: d.id }}>
+            <FilePreview name={d.name} url={link?.url ?? null} />
           </DocumentViewer>
         </div>
       </div>

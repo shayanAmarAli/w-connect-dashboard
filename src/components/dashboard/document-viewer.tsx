@@ -2,14 +2,15 @@
 
 import { useRef, useState } from "react";
 import { AddCircleIcon, ChevronLeftIcon, ChevronRightIcon, DescriptionIcon, DownloadIcon, OpenInNewIcon, PrintIcon, RefreshIcon, RemoveCircleOutlineIcon } from "../icons";
+import { OpenFileButton } from "./matter-ui";
 import { Card } from "./ui";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-// Viewer frame with working zoom, fullscreen, rotate and print around the rendered page.
-// shortcut: download needs the real file (data-pending shows a notice) and Print prints the whole browser page; wire both
-// with the documents API (a PDF viewer then replaces the HTML page).
-export function DocumentViewer({ children }: { children: React.ReactNode }) {
+// Viewer frame with working zoom, fullscreen, rotate and print around the file. `file` adds the Download button (a fresh
+// presigned link per click).
+// shortcut: Print prints the whole browser page and there is one page; a real PDF viewer would page and print the file.
+export function DocumentViewer({ file, children }: { file?: { matterId: string; documentId: string }; children: React.ReactNode }) {
   const [zoom, setZoom] = useState(2); // index into ZOOMS: 100%
   const frame = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -52,7 +53,7 @@ export function DocumentViewer({ children }: { children: React.ReactNode }) {
             <span>1 / 1</span>
             <button type="button" aria-label="Next page" disabled className={bar}><ChevronRightIcon size={22} /></button>
             <span aria-hidden className="mx-2 h-5 w-px bg-white/40" />
-            <button type="button" data-pending="Downloads" aria-label="Download" className={bar}><DownloadIcon size={20} /></button>
+            {file && <OpenFileButton matterId={file.matterId} documentId={file.documentId} aria-label="Download" className={bar}><DownloadIcon size={20} /></OpenFileButton>}
             <button type="button" aria-label="Print" onClick={() => window.print()} className={bar}><PrintIcon size={20} /></button>
             <button type="button" aria-label="Rotate" onClick={rotate} className={bar}><RefreshIcon size={20} /></button>
           </div>

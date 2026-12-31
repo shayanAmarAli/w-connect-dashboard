@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { Hearing, MatterDocument, MatterView } from "@/lib/api/matters";
+import { formatDate, formatDateTime, formatPkr, formatTime } from "@/lib/format";
 import {
   AccountBalanceIcon,
   ArrowForwardIcon,
@@ -9,7 +11,6 @@ import {
   BarChartIcon,
   BoltIcon,
   CalendarMonthIcon,
-  CallIcon,
   ChatIcon,
   CheckCircleIcon,
   DeleteIcon,
@@ -17,40 +18,47 @@ import {
   DownloadIcon,
   EditNoteIcon,
   FlagIcon,
-  GavelIcon,
+  HourglassTopIcon,
+  LocationOnIcon,
   LockIcon,
-  MailIcon,
-  PauseCircleIcon,
+  PaidIcon,
   PersonIcon,
   SaveIcon,
   ScheduleIcon,
   SearchIcon,
   SendIcon,
   ShieldIcon,
+  TaskAltIcon,
   UploadIcon,
   VisibilityIcon,
 } from "../icons";
-import { messageHref } from "./clients-data";
-import { CASES, type Case, type CaseDocument, type CaseStatus, type Client, DOCUMENTS, findClient, formatSize } from "./sample-data";
-import { Avatar, Card, Chip, DocIcon } from "./ui";
+import { PersonPhoto } from "../person-photo";
+import { addHearing, requestClosure } from "./matter-actions";
+import { DOC_TYPE_LABEL, MatterStatusChip, OpenFileButton, UploadDocumentForm, fileKind } from "./matter-ui";
+import type { CaseStatus } from "./sample-data";
+import { Card, Chip, DocIcon } from "./ui";
 
-// My Cases (screen 33) and Case Details (34). Tabs, search and the selected-case preview work in the browser; actions that
-// need a backend (add an update, upload, download, delete, schedule a hearing, save a note) render as in the mockups.
+// My Cases (screen 33) and Case Details (34), from the advocate's matters (GET /matters/assigned, /matters/{id}). Tabs,
+// search and the selected-case preview work in the browser; uploads, hearings and closing a case go to the API. A matter
+// carries no summary, court or case type, so the screens show what it does carry: fee and payment, hearings, activity.
 
 const CASE_TONE = { "In Progress": "blue", Pending: "amber", "On Hold": "orange", Resolved: "green" } as const;
 
+// Still used by the sample client screens (clients.tsx).
 export function CaseStatusChip({ status }: { status: CaseStatus }) {
   return <Chip tone={CASE_TONE[status]}>{status}</Chip>;
 }
 
-const isActive = (c: Case) => c.status === "In Progress" || c.status === "Pending";
+/** The short reference shown as a case ID: the start of the matter's id. */
+export const caseRef = (id: string) => `#${id.slice(0, 8).toUpperCase()}`;
 
-// "Completed" in the tabs and tiles is the Resolved status (the mockup's own wording).
+const lastUpdate = (m: MatterView) => m.lastActivityAt ?? m.openedAt;
+
 const TABS = [
   { key: "all", label: "All Cases", icon: <BalanceIcon size={20} />, match: () => true },
-  { key: "active", label: "Active", icon: <span aria-hidden className="size-2.5 rounded-full bg-[#14894a] ring-4 ring-[#d4eedd]" />, match: isActive },
-  { key: "completed", label: "Completed", icon: <CheckCircleIcon size={20} className="text-[#14894a]" />, match: (c: Case) => c.status === "Resolved" },
-  { key: "hold", label: "On Hold", icon: <PauseCircleIcon size={20} className="text-[#f08a00]" />, match: (c: Case) => c.status === "On Hold" },
+  { key: "active", label: "Active", icon: <span aria-hidden className="size-2.5 rounded-full bg-[#14894a] ring-4 ring-[#d4eedd]" />, match: (m: MatterView) => m.status === "active" },
+  { key: "awaiting", label: "Awaiting Client", icon: <HourglassTopIcon size={20} className="text-[#f08a00]" />, match: (m: MatterView) => m.status === "closure_requested" },
+  { key: "completed", label: "Completed", icon: <CheckCircleIcon size={20} className="text-[#14894a]" />, match: (m: MatterView) => m.status === "completed" || m.status === "closed" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -60,16 +68,16 @@ const td = "px-3 py-3 align-middle";
 const iconLink = "flex size-9 items-center justify-center rounded-full bg-mint text-brand hover:bg-mint-strong";
 
 // Case table with status tabs and search, plus the preview of the selected row underneath (as in the mockup).
-// shortcut: all five sample cases fit one page, so there is no pagination; add it with the cases API.
-export function CaseBrowser() {
+// shortcut: no pagination; the API returns every matter at once. Add paging when advocates carry hundreds of cases.
+export function CaseBrowser({ matters }: { matters: MatterView[] }) {
   const [tab, setTab] = useState<TabKey>("all");
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState(CASES[0].id);
+  const [selectedId, setSelectedId] = useState(matters[0]?.id);
 
   const current = TABS.find((t) => t.key === tab) ?? TABS[0];
   const q = query.trim().toLowerCase();
-  const rows = CASES.filter(current.match).filter((c) => !q || [c.title, c.ref, c.type, findClient(c.clientId)?.name ?? ""].some((s) => s.toLowerCase().includes(q)));
-  const selected = CASES.find((c) => c.id === selectedId) ?? CASES[0];
+  const rows = matters.filter(current.match).filter((m) => !q || [m.title, caseRef(m.id), m.clientName].some((s) => s.toLowerCase().includes(q)));
+  const selected = matters.find((m) => m.id === selectedId) ?? matters[0];
 
   return (
     <>
@@ -87,7 +95,7 @@ export function CaseBrowser() {
                   className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${active ? "border-brand bg-brand text-white [&_svg]:text-white" : "border-line bg-white text-ink hover:border-brand"}`}
                 >
                   {t.icon}
-                  {t.label} ({CASES.filter(t.match).length})
+                  {t.label} ({matters.filter(t.match).length})
                 </button>
               );
             })}
@@ -99,7 +107,9 @@ export function CaseBrowser() {
           </label>
         </div>
         {rows.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-muted">No cases match{q ? ` "${query.trim()}"` : ""}.</p>
+          <p className="px-5 py-10 text-center text-sm text-muted">
+            {matters.length === 0 ? "No cases yet. A case opens when a client accepts one of your proposals." : `No cases match${q ? ` "${query.trim()}"` : ""}.`}
+          </p>
         ) : (
           <div className="overflow-x-auto px-2">
             <table className="w-full min-w-[720px] text-[14px]">
@@ -109,33 +119,29 @@ export function CaseBrowser() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((c, i) => {
-                  const client = findClient(c.clientId);
-                  const isSelected = c.id === selected.id;
-                  const [date, time] = c.lastUpdate.split(" · ");
+                {rows.map((m, i) => {
+                  const isSelected = m.id === selected?.id;
                   return (
-                    <tr key={c.id} className={`border-b border-line/70 last:border-0 ${isSelected ? "bg-mint/60" : ""}`}>
+                    <tr key={m.id} className={`border-b border-line/70 last:border-0 ${isSelected ? "bg-mint/60" : ""}`}>
                       <td className={`${td} font-semibold text-navy`}>{i + 1}</td>
                       <td className={td}>
-                        <button type="button" aria-pressed={isSelected} onClick={() => setSelectedId(c.id)} className="text-left hover:text-brand" title="Show in the case preview">
-                          <span className="block font-heading text-[15px] font-bold text-navy">{c.title}</span>
-                          <span className="block text-[13px] text-body">{c.ref}</span>
+                        <button type="button" aria-pressed={isSelected} onClick={() => setSelectedId(m.id)} className="text-left hover:text-brand" title="Show in the case preview">
+                          <span className="block font-heading text-[15px] font-bold text-navy">{m.title}</span>
+                          <span className="block text-[13px] text-body">{caseRef(m.id)}</span>
                         </button>
                       </td>
                       <td className={td}>
-                        {client && (
-                          <span className="flex items-center gap-2.5 whitespace-nowrap">
-                            <Avatar name={client.name} photo={client.photo} size={40} />
-                            {client.name}
-                          </span>
-                        )}
+                        <span className="flex items-center gap-2.5 whitespace-nowrap">
+                          <PersonPhoto name={m.clientName} px={40} className="size-10 rounded-full" />
+                          {m.clientName}
+                        </span>
                       </td>
-                      <td className={td}><CaseStatusChip status={c.status} /></td>
-                      <td className={`${td} whitespace-nowrap`}>{date}<br />{time}</td>
+                      <td className={td}><MatterStatusChip status={m.status} /></td>
+                      <td className={`${td} whitespace-nowrap`}>{formatDate(lastUpdate(m))}<br />{formatTime(lastUpdate(m))}</td>
                       <td className={td}>
                         <span className="flex gap-2">
-                          <Link href={`/advocate/cases/${c.id}`} aria-label={`View ${c.title}`} className={iconLink}><VisibilityIcon size={20} /></Link>
-                          <Link href="/advocate/documents" aria-label="Documents" className={iconLink}><DescriptionIcon size={20} /></Link>
+                          <Link href={`/advocate/cases/${m.id}`} aria-label={`View ${m.title}`} className={iconLink}><VisibilityIcon size={20} /></Link>
+                          <Link href={`/advocate/messages?matter=${m.id}`} aria-label={`Messages for ${m.title}`} className={iconLink}><ChatIcon size={20} /></Link>
                         </span>
                       </td>
                     </tr>
@@ -145,16 +151,15 @@ export function CaseBrowser() {
             </table>
           </div>
         )}
-        <p className="border-t border-line px-5 py-3 text-sm text-ink">Showing {rows.length} of {CASES.length} cases</p>
+        <p className="border-t border-line px-5 py-3 text-sm text-ink">Showing {rows.length} of {matters.length} cases</p>
       </section>
-      <SelectedCase c={selected} />
+      {selected && <SelectedCase m={selected} />}
     </>
   );
 }
 
-function SelectedCase({ c }: { c: Case }) {
-  const client = findClient(c.clientId);
-  const href = `/advocate/cases/${c.id}`;
+function SelectedCase({ m }: { m: MatterView }) {
+  const href = `/advocate/cases/${m.id}`;
   return (
     <Card icon={<BalanceIcon size={26} />} title="Case Details (Selected Case)">
       <div aria-live="polite" className="flex flex-wrap items-center gap-5 px-5 pt-2 pb-5">
@@ -163,9 +168,12 @@ function SelectedCase({ c }: { c: Case }) {
         </span>
         <div className="min-w-[200px] flex-1">
           <p className="font-heading text-[15px] font-bold text-navy">
-            {c.title} <span className="ml-1 font-sans font-normal text-body">{c.ref}</span>
+            {m.title} <span className="ml-1 font-sans font-normal text-body">{caseRef(m.id)}</span>
           </p>
-          <p className="mt-1 line-clamp-2 text-sm text-ink">{c.summary}</p>
+          <p className="mt-1 text-sm text-ink">
+            Opened {formatDate(m.openedAt)}
+            {m.feePkr != null && <> • Fee {formatPkr(m.feePkr)}</>}
+          </p>
           <Link href={href} className="mt-1.5 inline-flex items-center gap-1 font-heading text-sm font-bold text-brand hover:underline">
             Read More <ArrowForwardIcon size={16} />
           </Link>
@@ -173,11 +181,11 @@ function SelectedCase({ c }: { c: Case }) {
         <dl className="flex flex-col gap-3 text-sm sm:border-l sm:border-line sm:pl-5">
           <div className="flex items-start gap-2.5">
             <PersonIcon size={22} className="text-brand" />
-            <div><dt className="text-body">Client</dt><dd className="font-medium text-navy">{client?.name ?? "—"}</dd></div>
+            <div><dt className="text-body">Client</dt><dd className="font-medium text-navy">{m.clientName}</dd></div>
           </div>
           <div className="flex items-start gap-2.5">
             <CalendarMonthIcon size={22} className="text-brand" />
-            <div><dt className="text-body">Next Hearing</dt><dd className="font-medium text-navy">{c.nextHearing ?? "Not scheduled"}</dd></div>
+            <div><dt className="text-body">Next Hearing</dt><dd className="font-medium text-navy">{m.nextHearingAt ? formatDate(m.nextHearingAt) : "Not scheduled"}</dd></div>
           </div>
         </dl>
         <Link href={href} className="inline-flex items-center gap-1.5 rounded-full bg-brand px-5 py-2.5 font-heading text-sm font-bold whitespace-nowrap text-white hover:bg-brand-deep">
@@ -188,12 +196,12 @@ function SelectedCase({ c }: { c: Case }) {
   );
 }
 
-export function CaseOverviewStats() {
+export function CaseOverviewStats({ matters }: { matters: MatterView[] }) {
   const tiles = [
-    { label: "Total Cases", value: CASES.length, icon: <BalanceIcon size={30} className="text-brand" />, bg: "bg-[#f4faf6]" },
-    { label: "Active", value: CASES.filter(isActive).length, icon: <ShieldIcon size={30} className="text-[#14894a]" />, bg: "bg-[#f4faf6]" },
-    { label: "Completed", value: CASES.filter((c) => c.status === "Resolved").length, icon: <FlagIcon size={30} className="text-[#6d3fd1]" />, bg: "bg-[#f3eeff]" },
-    { label: "On Hold", value: CASES.filter((c) => c.status === "On Hold").length, icon: <PauseCircleIcon size={30} className="text-[#f08a00]" />, bg: "bg-[#fff6e6]" },
+    { label: "Total Cases", value: matters.length, icon: <BalanceIcon size={30} className="text-brand" />, bg: "bg-[#f4faf6]" },
+    { label: "Active", value: matters.filter((m) => m.status === "active").length, icon: <ShieldIcon size={30} className="text-[#14894a]" />, bg: "bg-[#f4faf6]" },
+    { label: "Completed", value: matters.filter((m) => m.status === "completed" || m.status === "closed").length, icon: <FlagIcon size={30} className="text-[#6d3fd1]" />, bg: "bg-[#f3eeff]" },
+    { label: "Awaiting Client", value: matters.filter((m) => m.status === "closure_requested").length, icon: <HourglassTopIcon size={30} className="text-[#f08a00]" />, bg: "bg-[#fff6e6]" },
   ];
   return (
     <Card icon={<BarChartIcon size={26} />} title="Case Overview">
@@ -215,7 +223,7 @@ export function CaseOverviewStats() {
 const DETAIL_TABS = [
   { key: "overview", label: "Case Overview", icon: <ChatIcon size={20} /> },
   { key: "documents", label: "Documents", icon: <DescriptionIcon size={20} /> },
-  { key: "timeline", label: "Timeline", icon: <ScheduleIcon size={20} /> },
+  { key: "hearings", label: "Hearings", icon: <ScheduleIcon size={20} /> },
   { key: "client", label: "Client Details", icon: <PersonIcon size={20} /> },
   { key: "notes", label: "Notes", icon: <EditNoteIcon size={20} /> },
 ] as const;
@@ -224,10 +232,11 @@ type DetailTab = (typeof DETAIL_TABS)[number]["key"];
 
 const linkButton = "inline-flex items-center gap-1.5 font-heading text-sm font-bold text-brand hover:underline";
 
-export function CaseDetails({ c }: { c: Case }) {
+const PAYMENT_LABEL = { pending: "Payment pending", held: "Held in escrow", released: "Released to you", refunded: "Refunded", failed: "Payment failed" } as const;
+
+export function CaseDetails({ m, docs, hearings }: { m: MatterView; docs: MatterDocument[]; hearings: Hearing[] }) {
   const [tab, setTab] = useState<DetailTab>("overview");
-  const docs = DOCUMENTS.filter((d) => d.caseId === c.id);
-  const client = findClient(c.clientId);
+  const updated = formatDateTime(lastUpdate(m));
 
   return (
     <>
@@ -240,21 +249,21 @@ export function CaseDetails({ c }: { c: Case }) {
           <div className="rounded-xl bg-mint px-5 py-3 @min-[560px]:shrink-0">
             <p className="flex items-center justify-between gap-3 text-sm text-ink">
               Case ID
-              <span className="@min-[560px]:hidden"><CaseStatusChip status={c.status} /></span>
+              <span className="@min-[560px]:hidden"><MatterStatusChip status={m.status} /></span>
             </p>
-            <p className="font-heading text-2xl font-extrabold text-navy">{c.ref}</p>
+            <p className="font-heading text-2xl font-extrabold text-navy">{caseRef(m.id)}</p>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="font-heading text-xl font-bold text-navy">{c.title}</h2>
-            <p className="mt-0.5 text-[15px] text-ink">{c.type} · {c.court}</p>
+            <h2 className="font-heading text-xl font-bold text-navy">{m.title}</h2>
+            <p className="mt-0.5 text-[15px] text-ink">Client: {m.clientName} · Opened {formatDate(m.openedAt)}</p>
           </div>
           <div className="hidden shrink-0 flex-col items-end gap-1.5 @min-[560px]:flex">
-            <CaseStatusChip status={c.status} />
-            <p className="hidden text-[13px] text-body @min-[760px]:block">Updated: {c.lastUpdate}</p>
+            <MatterStatusChip status={m.status} />
+            <p className="hidden text-[13px] text-body @min-[760px]:block">Updated: {updated}</p>
           </div>
         </div>
         <p className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-[13px] text-body @min-[760px]:hidden">
-          <ScheduleIcon size={18} className="shrink-0 text-brand" /> Last Updated: {c.lastUpdate}
+          <ScheduleIcon size={18} className="shrink-0 text-brand" /> Last Updated: {updated}
         </p>
       </section>
 
@@ -280,28 +289,33 @@ export function CaseDetails({ c }: { c: Case }) {
         <>
           <Card icon={<DescriptionIcon size={26} />} title="Case Overview">
             <div className="px-5 pt-1 pb-5">
-              <p className="text-[15px] text-ink">{c.summary}</p>
-              <dl className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3 sm:divide-x sm:divide-line">
+              {m.status === "closure_requested" && (
+                <p className="mb-4 flex items-center gap-3 rounded-xl bg-[#fff6e6] px-4 py-3 text-sm text-ink">
+                  <HourglassTopIcon size={22} className="shrink-0 text-[#f08a00]" /> You asked {m.clientName} to confirm the work is done. The fee is released once they confirm.
+                </p>
+              )}
+              <dl className="grid gap-4 sm:grid-cols-3 sm:divide-x sm:divide-line">
                 {[
-                  { label: "Next Hearing", value: c.nextHearing ?? "Not scheduled", icon: <CalendarMonthIcon size={28} /> },
-                  { label: "Court", value: c.court, icon: <AccountBalanceIcon size={28} /> },
-                  { label: "Case Type", value: c.type, icon: <GavelIcon size={28} /> },
+                  { label: "Next Hearing", value: m.nextHearingAt ? formatDateTime(m.nextHearingAt) : "Not scheduled", sub: m.nextHearingVenue, icon: <CalendarMonthIcon size={28} /> },
+                  { label: "Fee", value: m.feePkr != null ? formatPkr(m.feePkr) : "—", sub: m.paymentStatus ? PAYMENT_LABEL[m.paymentStatus] : undefined, icon: <PaidIcon size={28} /> },
+                  { label: "Opened", value: formatDate(m.openedAt), icon: <AccountBalanceIcon size={28} /> },
                 ].map((f) => (
                   <div key={f.label} className="flex items-start gap-3 sm:justify-center sm:px-3">
                     <span className="text-brand">{f.icon}</span>
                     <div>
                       <dt className="font-heading font-bold text-navy">{f.label}</dt>
                       <dd className="text-[15px] text-ink">{f.value}</dd>
+                      {f.sub && <dd className="text-[13px] text-body">{f.sub}</dd>}
                     </div>
                   </div>
                 ))}
               </dl>
             </div>
           </Card>
-          <CaseTimeline c={c} action={<button type="button" onClick={() => setTab("timeline")} className={linkButton}>View Full Timeline <ArrowForwardIcon size={18} /></button>} />
+          <HearingList hearings={hearings.slice(0, 3)} action={<button type="button" onClick={() => setTab("hearings")} className={linkButton}>View All Hearings <ArrowForwardIcon size={18} /></button>} />
           {/* View All sits in the header from sm; on phones it is a full-width footer row instead. */}
           <Card icon={<DescriptionIcon size={26} />} title="Related Documents" action={<button type="button" onClick={() => setTab("documents")} className={`${linkButton} max-sm:hidden`}>View All <ArrowForwardIcon size={18} /></button>}>
-            <DocumentRows docs={docs.slice(0, 2)} />
+            <DocumentRows matterId={m.id} docs={docs.slice(0, 2)} />
             <button type="button" onClick={() => setTab("documents")} className="flex w-full items-center justify-between border-t border-line px-5 py-4 font-heading text-sm font-bold text-brand hover:underline sm:hidden">
               View All <ArrowForwardIcon size={18} />
             </button>
@@ -310,37 +324,99 @@ export function CaseDetails({ c }: { c: Case }) {
       )}
       {tab === "documents" && (
         <Card icon={<DescriptionIcon size={26} />} title="Documents">
-          <DocumentRows docs={docs} />
+          <DocumentRows matterId={m.id} docs={docs} />
+          <div className="border-t border-line px-5 py-4">
+            <h3 className="mb-3 font-heading font-bold text-navy">Upload a document</h3>
+            <UploadDocumentForm matters={[{ id: m.id, title: m.title }]} />
+          </div>
         </Card>
       )}
-      {tab === "timeline" && <CaseTimeline c={c} />}
-      {tab === "client" && client && <ClientDetailsPanel client={client} />}
+      {tab === "hearings" && (
+        <>
+          <HearingList hearings={hearings} />
+          <Card icon={<CalendarMonthIcon size={26} />} title="Schedule a Hearing">
+            <div className="px-5 pt-1 pb-5"><HearingForm matterId={m.id} /></div>
+          </Card>
+        </>
+      )}
+      {tab === "client" && <ClientDetailsPanel m={m} />}
       {tab === "notes" && <CaseNotes />}
     </>
   );
 }
 
-function CaseTimeline({ c, action }: { c: Case; action?: React.ReactNode }) {
+const HEARING_TONE = { scheduled: "blue", held: "green", adjourned: "amber", cancelled: "red" } as const;
+
+function HearingList({ hearings, action }: { hearings: Hearing[]; action?: React.ReactNode }) {
   return (
-    <Card icon={<ScheduleIcon size={26} />} title="Case Progress Timeline" action={action}>
-      <ol className="px-5 pb-2">
-        {c.timeline.map((e) => (
-          <li key={e.at} className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line py-3 text-[14px] last:border-0">
-            <span className="flex w-[200px] items-center gap-3 text-ink">
-              <CheckCircleIcon size={22} className={e.status === "Completed" ? "text-[#14894a]" : "text-[#2563c9]"} />
-              {e.at}
-            </span>
-            <span className="min-w-0 flex-1 text-ink">{e.text}</span>
-            <Chip tone={e.status === "Completed" ? "green" : "blue"}>{e.status}</Chip>
-          </li>
-        ))}
-      </ol>
+    <Card icon={<ScheduleIcon size={26} />} title="Hearings" action={hearings.length ? action : undefined}>
+      {hearings.length === 0 ? (
+        <p className="px-5 pt-1 pb-5 text-sm text-muted">No hearings scheduled for this case yet.</p>
+      ) : (
+        <ol className="px-5 pb-2">
+          {hearings.map((h) => (
+            <li key={h.id} className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line py-3 text-[14px] last:border-0">
+              <span className="flex w-[220px] items-center gap-3 text-ink">
+                <CalendarMonthIcon size={22} className="text-brand" />
+                {formatDateTime(h.scheduledAt)}
+              </span>
+              <span className="min-w-0 flex-1 text-ink">
+                <span className="block font-semibold text-navy">{h.title}</span>
+                <span className="flex items-center gap-1 text-[13px] text-body"><LocationOnIcon size={16} /> {h.venue}</span>
+              </span>
+              <Chip tone={HEARING_TONE[h.status] ?? "blue"}>{h.status[0].toUpperCase() + h.status.slice(1)}</Chip>
+            </li>
+          ))}
+        </ol>
+      )}
     </Card>
   );
 }
 
-// shortcut: download and delete have no backend yet (data-pending shows a notice); wire them to the documents API (delete needs a confirm step).
-function DocumentRows({ docs }: { docs: CaseDocument[] }) {
+const field = "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[15px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+
+function HearingForm({ matterId, onDone }: { matterId: string; onDone?: () => void }) {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    setPending(true);
+    setMessage(null);
+    const res = await addHearing(matterId, { title: String(data.get("title") ?? ""), scheduledAt: String(data.get("scheduledAt") ?? ""), venue: String(data.get("venue") ?? "") });
+    setPending(false);
+    if ("error" in res) return setMessage({ ok: false, text: res.error });
+    form.reset();
+    setMessage({ ok: true, text: "Hearing scheduled." });
+    onDone?.();
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+      <label className="flex flex-col gap-1 text-sm font-semibold text-ink sm:col-span-2">
+        Title
+        <input name="title" required maxLength={200} placeholder="e.g. First hearing" className={field} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
+        Date and time (PKT)
+        <input name="scheduledAt" type="datetime-local" required className={field} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
+        Court or venue
+        <input name="venue" required maxLength={200} placeholder="e.g. Civil Court, Lahore" className={field} />
+      </label>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <button type="submit" disabled={pending} className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep disabled:opacity-60">
+          <CalendarMonthIcon size={18} /> {pending ? "Scheduling…" : "Schedule Hearing"}
+        </button>
+        {message && <p role={message.ok ? "status" : "alert"} className={`text-sm font-medium ${message.ok ? "text-[#14894a]" : "text-[#c62828]"}`}>{message.text}</p>}
+      </div>
+    </form>
+  );
+}
+
+// shortcut: the API has no delete for matter files, so Delete keeps data-pending; wire it (with a confirm step) when it does.
+function DocumentRows({ matterId, docs }: { matterId: string; docs: MatterDocument[] }) {
   // Narrow card (container query): the file takes the full first line, then Preview and Download as labelled pills and
   // Delete as a round icon (its label stays for screen readers and shows as a tooltip). From 400px: the name on the left
   // and all three labelled buttons beside it.
@@ -356,15 +432,15 @@ function DocumentRows({ docs }: { docs: CaseDocument[] }) {
       {docs.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-3 last:border-0">
           <span className="flex min-w-0 basis-full items-center gap-3 @min-[400px]:min-w-[200px] @min-[400px]:flex-1 @min-[400px]:basis-auto">
-            <DocIcon kind={d.kind} size={34} />
+            <DocIcon kind={fileKind(d.name)} size={34} />
             <span className="min-w-0">
               <span className="block truncate text-[15px] font-medium text-navy">{d.name}</span>
-              <span className="block text-[13px] text-body">{formatSize(d.sizeKb)} • {d.uploaded.split(" · ")[0]}</span>
+              <span className="block text-[13px] text-body">{DOC_TYPE_LABEL[d.docType] ?? d.docType} • {d.uploadedBy} • {formatDate(d.uploadedAt)}</span>
             </span>
           </span>
           <span className="flex flex-wrap gap-1.5 @min-[300px]:gap-2">
-            <Link href={`/advocate/documents/${d.id}`} className={outline}><VisibilityIcon size={18} className="text-brand" /> Preview</Link>
-            <button type="button" data-pending="Downloads" className={outline}><DownloadIcon size={18} className="text-brand" /> Download</button>
+            <Link href={`/advocate/documents/${d.id}?matter=${matterId}`} className={outline}><VisibilityIcon size={18} className="text-brand" /> Preview</Link>
+            <OpenFileButton matterId={matterId} documentId={d.id} className={outline}><DownloadIcon size={18} className="text-brand" /> Download</OpenFileButton>
             <button type="button" data-pending="Deleting files" title="Delete" className={deleteButton}><DeleteIcon size={18} className="text-[#d93636]" /> <span className={label}>Delete</span></button>
           </span>
         </li>
@@ -373,29 +449,16 @@ function DocumentRows({ docs }: { docs: CaseDocument[] }) {
   );
 }
 
-function ClientDetailsPanel({ client }: { client: Client }) {
-  const rows = [
-    ["Client ID", client.clientId],
-    ["Phone", client.phone],
-    ["Email", client.email],
-    ["City", `${client.city}, Pakistan`],
-    ["Client Since", client.since],
-  ];
+// shortcut: a matter carries only the client's name; phone, email and city stay private until the API shares them.
+function ClientDetailsPanel({ m }: { m: MatterView }) {
   return (
     <Card icon={<PersonIcon size={26} />} title="Client Details">
       <div className="flex flex-wrap items-start gap-5 px-5 pt-2 pb-5">
-        <Avatar name={client.name} photo={client.photo} size={96} />
+        <PersonPhoto name={m.clientName} px={96} className="size-24 rounded-full" />
         <div className="min-w-[220px] flex-1">
-          <p className="font-heading text-lg font-bold text-navy">{client.name}</p>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
-            {rows.map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="font-semibold text-ink">{k}:</dt>
-                <dd className="break-all text-ink">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <Link href={`/advocate/clients/${client.id}`} className={`${linkButton} mt-4`}>View Client Profile <ArrowForwardIcon size={18} /></Link>
+          <p className="font-heading text-lg font-bold text-navy">{m.clientName}</p>
+          <p className="mt-1 text-[15px] text-ink">Client on this case since {formatDate(m.openedAt)}.</p>
+          <Link href={`/advocate/messages?matter=${m.id}`} className={`${linkButton} mt-4`}>Message {m.clientName} <ArrowForwardIcon size={18} /></Link>
         </div>
       </div>
     </Card>
@@ -420,27 +483,38 @@ function CaseNotes() {
   );
 }
 
-export function CaseClientCard({ client }: { client: Client }) {
+export function CaseClientCard({ m }: { m: MatterView }) {
   return (
     <Card icon={<PersonIcon size={26} />} title="Client Information">
       <div className="flex items-center gap-5 px-5 pt-2 pb-5">
-        <Avatar name={client.name} photo={client.photo} size={104} />
+        <PersonPhoto name={m.clientName} px={104} className="size-[104px] rounded-full" />
         <div className="min-w-0 space-y-1 text-[14px]">
-          <Link href={`/advocate/clients/${client.id}`} className="flex items-center gap-1.5 font-heading text-lg font-bold text-navy hover:text-brand">
-            {client.name} <CheckCircleIcon size={20} className="text-[#14894a]" />
-          </Link>
-          <p className="text-body">Client ID: {client.clientId}</p>
-          <p className="flex items-center gap-2 text-ink"><CallIcon size={17} className="text-brand" /> {client.phone}</p>
-          <p className="flex items-center gap-2 break-all text-ink"><MailIcon size={17} className="shrink-0 text-brand" /> {client.email}</p>
+          <p className="font-heading text-lg font-bold text-navy">{m.clientName}</p>
+          <p className="text-body">Case {caseRef(m.id)}</p>
+          <Link href={`/advocate/messages?matter=${m.id}`} className={linkButton}><ChatIcon size={17} /> Send a message</Link>
         </div>
       </div>
     </Card>
   );
 }
 
-// shortcut: add update, upload and schedule hearing have no backend yet (data-pending shows a notice); wire them to the cases API.
-export function CaseActions({ c }: { c: Case }) {
+// shortcut: "Add Case Update" has no API (data-pending shows a notice); post updates as messages or hearings meanwhile.
+export function CaseActions({ m }: { m: MatterView }) {
+  const [open, setOpen] = useState<"upload" | "hearing" | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const outline = "flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-[15px] font-bold whitespace-nowrap text-navy hover:bg-mint";
+  const toggle = (panel: "upload" | "hearing") => setOpen(open === panel ? null : panel);
+
+  async function close() {
+    if (!window.confirm(`Ask ${m.clientName} to confirm this case is complete? The fee is released to you once they confirm.`)) return;
+    setClosing(true);
+    setError(null);
+    const res = await requestClosure(m.id);
+    setClosing(false);
+    if ("error" in res) setError(res.error);
+  }
+
   return (
     <Card icon={<BoltIcon size={26} />} title="Case Actions">
       {/* One column in the narrow side card, a 2 x 2 grid from 500px and one row from 1000px (container query), so the buttons
@@ -450,9 +524,24 @@ export function CaseActions({ c }: { c: Case }) {
           <button type="button" data-pending="Case updates" className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-3 py-3 font-heading text-[15px] font-bold whitespace-nowrap text-white hover:bg-brand-deep">
             <SendIcon size={20} className="-rotate-[25deg]" /> Add Case Update
           </button>
-          <button type="button" data-pending="Uploads" className={outline}><UploadIcon size={20} className="text-brand" /> Upload Documents</button>
-          <button type="button" data-pending="Scheduling hearings" className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Schedule Next Hearing</button>
-          <Link href={messageHref(c.clientId)} className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
+          <button type="button" aria-expanded={open === "upload"} onClick={() => toggle("upload")} className={outline}><UploadIcon size={20} className="text-brand" /> Upload Documents</button>
+          <button type="button" aria-expanded={open === "hearing"} onClick={() => toggle("hearing")} className={outline}><CalendarMonthIcon size={20} className="text-brand" /> Schedule Next Hearing</button>
+          <Link href={`/advocate/messages?matter=${m.id}`} className={outline}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
+        </div>
+        {open === "upload" && <div className="mt-4 border-t border-line pt-4"><UploadDocumentForm matters={[{ id: m.id, title: m.title }]} /></div>}
+        {open === "hearing" && <div className="mt-4 border-t border-line pt-4"><HearingForm matterId={m.id} /></div>}
+        <div className="mt-4 border-t border-line pt-4">
+          {m.status === "active" ? (
+            <button type="button" onClick={close} disabled={closing} className="flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#14894a] px-3 py-2.5 font-heading text-[15px] font-bold text-[#14894a] hover:bg-mint disabled:opacity-60">
+              <TaskAltIcon size={20} /> {closing ? "Sending…" : "Mark Case Complete"}
+            </button>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-ink">
+              <MatterStatusChip status={m.status} />
+              {m.status === "closure_requested" ? `Waiting for ${m.clientName} to confirm.` : "This case is closed."}
+            </p>
+          )}
+          {error && <p role="alert" className="mt-2 text-sm font-medium text-[#c62828]">{error}</p>}
         </div>
       </div>
     </Card>

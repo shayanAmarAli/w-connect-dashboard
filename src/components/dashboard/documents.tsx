@@ -3,11 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import type { MatterDocument, MatterFile } from "@/lib/api/matters";
+import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import {
   ArrowBackIcon,
   ArrowForwardIcon,
   AttachFileIcon,
   BoltIcon,
+  ChatIcon,
   DeleteIcon,
   DescriptionIcon,
   DownloadIcon,
@@ -15,16 +18,14 @@ import {
   FilterListIcon,
   FolderIcon,
   FolderZipIcon,
-  GroupsIcon,
   ImageIcon,
   InfoIcon,
   MoreVertIcon,
+  PersonIcon,
   PictureAsPdfIcon,
-  PieChartIcon,
   SaveIcon,
   SearchIcon,
   SellIcon,
-  ShareIcon,
   ShieldIcon,
   StarIcon,
   TableChartIcon,
@@ -32,13 +33,15 @@ import {
   VerifiedIcon,
   VisibilityIcon,
 } from "../icons";
-import { type Case, type CaseDocument, type DocumentKind, CASES, DOCUMENTS, findCase, findClient, formatSize } from "./sample-data";
+import { DOC_TYPE_LABEL, OpenFileButton, UploadDocumentForm, fileKind } from "./matter-ui";
+import { caseRef } from "./cases";
+import type { DocumentKind } from "./sample-data";
 import { Card, Chip, ViewAll } from "./ui";
 
-// Documents (screen 37) and Document Details (43; design-variants B10). Client-side for the tabs, search, selected row and
-// the viewer's zoom. Anything that needs file storage (upload, download, delete, print) renders as in the mockups only.
-
-const ME = "Ayesha Khan";
+// Documents (screen 37) and Document Details (43; design-variants B10), from the files on the advocate's matters. Every
+// file on a matter is visible to both the advocate and the client. Opening or downloading a file asks for a fresh
+// presigned link (valid 10 minutes). A file is addressed by its id plus ?matter=<matter id>, since the API reads files
+// per matter.
 
 const KIND: Record<DocumentKind, { icon: (size: number) => React.ReactNode }> = {
   PDF: { icon: (s) => <PictureAsPdfIcon size={s} className="text-[#e53935]" /> },
@@ -48,52 +51,48 @@ const KIND: Record<DocumentKind, { icon: (size: number) => React.ReactNode }> = 
   JPG: { icon: (s) => <ImageIcon size={s} className="text-[#6d3fd1]" /> },
 };
 
-// Case-type chip colours in the table (the mockup's blue, green and purple; purple isn't a chip tone, so orange).
-const CASE_TONE: Record<string, "blue" | "green" | "amber" | "orange"> = {
-  "Property Dispute": "blue",
-  "Family Law": "green",
-  "Consumer Rights": "orange",
-  "Property Law": "amber",
-};
+const kindIcon = (name: string, size: number) => KIND[fileKind(name)].icon(size);
+export const documentHref = (matterId: string, documentId: string) => `/advocate/documents/${documentId}?matter=${matterId}`;
 
-const caseOf = (d: CaseDocument) => CASES.find((c) => c.id === d.caseId);
-const datePart = (at: string) => at.split(" · ")[0];
-const timePart = (at: string) => at.split(" · ")[1] ?? "";
+const TYPE_TONE = { petition: "blue", evidence: "green", id: "amber", record: "orange", other: "purple" } as const;
 
-const TABS = [
-  { key: "all", label: "All Documents", icon: <DescriptionIcon size={20} />, match: () => true },
-  { key: "mine", label: "My Uploads", icon: <UploadIcon size={20} />, match: (d: CaseDocument) => d.uploadedBy === ME },
-  { key: "shared", label: "Shared", icon: <ShareIcon size={20} />, match: (d: CaseDocument) => d.sharedWithClient },
-  // shortcut: there are no templates in the sample data; list them from the documents API.
-  { key: "templates", label: "Templates", icon: <StarIcon size={20} />, match: () => false },
-] as const;
-
-type TabKey = (typeof TABS)[number]["key"];
+type Tab = { key: "all" | "mine" | "clients" | "templates"; label: string; icon: React.ReactNode; match: (d: MatterFile) => boolean };
 
 const iconBtn = "flex size-9 items-center justify-center rounded-full text-brand hover:bg-mint";
 
-export function DocumentsBrowser() {
-  const [tab, setTab] = useState<TabKey>("all");
+export function DocumentsBrowser({ files, matters, me }: { files: MatterFile[]; matters: { id: string; title: string }[]; me: string }) {
+  // "My Uploads" compares the uploader's display name, the only uploader field the API returns.
+  const tabs: Tab[] = [
+    { key: "all", label: "All Documents", icon: <DescriptionIcon size={20} />, match: () => true },
+    { key: "mine", label: "My Uploads", icon: <UploadIcon size={20} />, match: (d) => d.uploadedBy === me },
+    { key: "clients", label: "From Clients", icon: <PersonIcon size={20} />, match: (d) => d.uploadedBy !== me },
+    // shortcut: the API has no templates; list them once it does.
+    { key: "templates", label: "Templates", icon: <StarIcon size={20} />, match: () => false },
+  ];
+  const [tab, setTab] = useState<Tab["key"]>("all");
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState(DOCUMENTS[0]?.id);
+  const [selectedId, setSelectedId] = useState(files[0]?.id);
   const [checked, setChecked] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
 
-  const current = TABS.find((t) => t.key === tab) ?? TABS[0];
+  const current = tabs.find((t) => t.key === tab) ?? tabs[0];
   const q = query.trim().toLowerCase();
-  const rows = DOCUMENTS.filter(current.match).filter((d) => {
-    const c = caseOf(d);
-    return !q || [d.name, d.kind, c?.ref, c?.type].some((v) => v?.toLowerCase().includes(q));
-  });
-  const selected = DOCUMENTS.find((d) => d.id === selectedId);
+  const rows = files.filter(current.match).filter((d) => !q || [d.name, d.matter.title, d.matter.clientName, caseRef(d.matter.id), DOC_TYPE_LABEL[d.docType]].some((v) => v?.toLowerCase().includes(q)));
+  const selected = files.find((d) => d.id === selectedId);
   const allChecked = rows.length > 0 && rows.every((d) => checked.includes(d.id));
   const toggle = (id: string) => setChecked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_420px]">
       <div className="flex min-w-0 flex-col gap-5">
+        {uploading && (
+          <Card icon={<UploadIcon size={26} />} title="Upload Document">
+            <div className="px-5 pt-1 pb-5"><UploadDocumentForm matters={matters} /></div>
+          </Card>
+        )}
         <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-soft">
           <div role="group" aria-label="Filter documents" className="flex flex-wrap gap-2 p-3">
-            {TABS.map((t) => {
+            {tabs.map((t) => {
               const active = t.key === tab;
               return (
                 <button
@@ -105,7 +104,7 @@ export function DocumentsBrowser() {
                 >
                   {t.icon}
                   {t.label}
-                  {t.key !== "templates" && ` (${DOCUMENTS.filter(t.match).length})`}
+                  {t.key !== "templates" && ` (${files.filter(t.match).length})`}
                 </button>
               );
             })}
@@ -116,7 +115,7 @@ export function DocumentsBrowser() {
               <SearchIcon size={20} className="mr-2 shrink-0 text-muted" />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search documents..." className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted" />
             </label>
-            {/* shortcut: no filter options designed yet (data-pending shows a notice); add a filter menu (type, case, date) with the documents API. */}
+            {/* shortcut: no filter options designed yet (data-pending shows a notice); add a filter menu (type, case, date) when it is designed. */}
             <button type="button" data-pending="Filters" aria-label="Filter documents" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mint text-brand hover:bg-mint-strong">
               <FilterListIcon size={22} />
             </button>
@@ -124,7 +123,7 @@ export function DocumentsBrowser() {
 
           {rows.length === 0 ? (
             <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">
-              {tab === "templates" ? "No templates yet." : "No documents match your search."}
+              {tab === "templates" ? "No templates yet." : files.length === 0 ? "No documents yet. Files you or your clients upload to a case appear here." : "No documents match your search."}
             </p>
           ) : (
             <div className="overflow-x-auto px-2">
@@ -139,7 +138,6 @@ export function DocumentsBrowser() {
                 </thead>
                 <tbody>
                   {rows.map((d) => {
-                    const c = caseOf(d);
                     const active = d.id === selectedId;
                     return (
                       <tr key={d.id} className={`border-b border-line/70 last:border-0 ${active ? "bg-mint/60" : ""}`}>
@@ -148,23 +146,26 @@ export function DocumentsBrowser() {
                         </td>
                         <td className="px-3 py-3">
                           <span className="flex items-center gap-3">
-                            {KIND[d.kind].icon(30)}
+                            {kindIcon(d.name, 30)}
                             <span className="min-w-0">
-                              <Link href={`/advocate/documents/${d.id}`} className="block font-semibold text-navy hover:text-brand hover:underline">{d.name}</Link>
-                              <span className="text-[13px] text-body">{c?.ref}</span>
+                              <Link href={documentHref(d.matter.id, d.id)} className="block font-semibold break-all text-navy hover:text-brand hover:underline">{d.name}</Link>
+                              <span className="text-[13px] text-body">By {d.uploadedBy}</span>
                             </span>
                           </span>
                         </td>
-                        <td className="px-3 py-3">{c && <Chip tone={CASE_TONE[c.type] ?? "green"}>{c.type}</Chip>}</td>
-                        <td className="px-3 py-3 text-ink">{d.kind}</td>
-                        <td className="px-3 py-3 whitespace-nowrap text-ink">{datePart(d.uploaded)}<br />{timePart(d.uploaded)}</td>
+                        <td className="px-3 py-3">
+                          <Link href={`/advocate/cases/${d.matter.id}`} className="block text-navy hover:text-brand hover:underline">{d.matter.title}</Link>
+                          <span className="text-[13px] text-body">{caseRef(d.matter.id)}</span>
+                        </td>
+                        <td className="px-3 py-3"><Chip tone={TYPE_TONE[d.docType] ?? "green"}>{DOC_TYPE_LABEL[d.docType] ?? d.docType}</Chip></td>
+                        <td className="px-3 py-3 whitespace-nowrap text-ink">{formatDate(d.uploadedAt)}<br />{formatTime(d.uploadedAt)}</td>
                         <td className="px-3 py-3">
                           <span className="flex items-center gap-1">
                             <button type="button" aria-pressed={active} aria-label={`Show details for ${d.name}`} onClick={() => setSelectedId(d.id)} className={`${iconBtn} bg-mint`}>
                               <VisibilityIcon size={20} />
                             </button>
-                            {/* shortcut: download and the row menu need file storage (data-pending shows a notice); wire them to the documents API. */}
-                            <button type="button" data-pending="Downloads" aria-label={`Download ${d.name}`} className={`${iconBtn} bg-mint`}><DownloadIcon size={20} /></button>
+                            <OpenFileButton matterId={d.matter.id} documentId={d.id} aria-label={`Download ${d.name}`} className={`${iconBtn} bg-mint`}><DownloadIcon size={20} /></OpenFileButton>
+                            {/* shortcut: rename, move and delete have no API (data-pending shows a notice). */}
                             <button type="button" data-pending="More actions" aria-label={`More actions for ${d.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={22} /></button>
                           </span>
                         </td>
@@ -176,7 +177,7 @@ export function DocumentsBrowser() {
             </div>
           )}
 
-          {/* All sample documents fit one page. */}
+          {/* The API returns every file at once, so there is one page. */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
             <nav aria-label="Document pages" className="flex items-center gap-2">
               <button type="button" aria-label="Previous page" disabled className="flex size-9 items-center justify-center rounded-full border border-line text-ink disabled:opacity-40"><ArrowBackIcon size={18} /></button>
@@ -188,45 +189,37 @@ export function DocumentsBrowser() {
         </section>
 
         <p className="flex items-center gap-3 rounded-2xl border border-line bg-[#f1f8f4] px-5 py-3.5 text-[15px] text-ink">
-          <ShieldIcon size={28} className="shrink-0 text-brand" /> Your documents are secure and only accessible to authorized parties.
+          <ShieldIcon size={28} className="shrink-0 text-brand" /> Your documents are secure and only accessible to you and the client on the case.
         </p>
       </div>
 
       <div className="flex flex-col gap-5">
         {selected && <SelectedDocument d={selected} />}
-        <DocumentQuickActions shareHref={selected ? shareHref(selected) : undefined} onTemplates={() => setTab("templates")} />
-        <StorageUsage />
+        <DocumentQuickActions uploading={uploading} onUpload={() => setUploading(!uploading)} messageHref={selected ? `/advocate/messages?matter=${selected.matter.id}` : undefined} onTemplates={() => setTab("templates")} />
       </div>
     </div>
   );
 }
 
-function shareHref(d: CaseDocument) {
-  const clientId = findCase(d.caseId)?.clientId;
-  return clientId ? `/advocate/clients/${clientId}/communication` : undefined;
-}
-
-function SelectedDocument({ d }: { d: CaseDocument }) {
-  const c = caseOf(d);
+function SelectedDocument({ d }: { d: MatterFile }) {
   return (
     <Card icon={<InfoIcon size={26} />} title="Document Details">
       <div className="px-5 pt-2 pb-5">
         <div className="flex items-center gap-4">
-          <span className="flex size-[104px] shrink-0 items-center justify-center rounded-2xl bg-[#f2f5f8]">{KIND[d.kind].icon(64)}</span>
+          <span className="flex size-[104px] shrink-0 items-center justify-center rounded-2xl bg-[#f2f5f8]">{kindIcon(d.name, 64)}</span>
           <div className="min-w-0 space-y-0.5 text-[14px] text-ink">
-            <p className="font-heading text-lg font-bold break-words text-navy">{d.name}</p>
-            <p>Case: {c?.ref}</p>
-            <p>Type: {d.category}</p>
-            <p>Uploaded: {d.uploaded.replace(" · ", " • ")}</p>
-            <p>Size: {formatSize(d.sizeKb)}</p>
+            <p className="font-heading text-lg font-bold break-all text-navy">{d.name}</p>
+            <p>Case: {d.matter.title}</p>
+            <p>Type: {DOC_TYPE_LABEL[d.docType] ?? d.docType}</p>
+            <p>Uploaded: {formatDateTime(d.uploadedAt)}</p>
+            <p>By: {d.uploadedBy}</p>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          {/* shortcut: download needs file storage (data-pending shows a notice); wire it to the documents API. */}
-          <button type="button" data-pending="Downloads" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
+          <OpenFileButton matterId={d.matter.id} documentId={d.id} className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
             <DownloadIcon size={20} /> Download File
-          </button>
-          <Link href={`/advocate/documents/${d.id}`} className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-sm font-bold text-navy hover:bg-mint">
+          </OpenFileButton>
+          <Link href={documentHref(d.matter.id, d.id)} className="inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand px-3 py-2.5 font-heading text-sm font-bold text-navy hover:bg-mint">
             <VisibilityIcon size={20} className="text-brand" /> Preview
           </Link>
         </div>
@@ -235,9 +228,10 @@ function SelectedDocument({ d }: { d: CaseDocument }) {
   );
 }
 
-// Tiles in QuickActions' style; two of them are buttons, so the shared link-only component doesn't fit.
-// shortcut: Upload Document and Manage Files need file storage (data-pending shows a notice); wire them to the documents API.
-function DocumentQuickActions({ shareHref, onTemplates }: { shareHref?: string; onTemplates: () => void }) {
+// Tiles in QuickActions' style; some of them are buttons, so the shared link-only component doesn't fit. Files on a case
+// are already shared with its client, so "Share with Client" opens that client's thread to tell them.
+// shortcut: Manage Files has no API (data-pending shows a notice).
+function DocumentQuickActions({ uploading, onUpload, messageHref, onTemplates }: { uploading: boolean; onUpload: () => void; messageHref?: string; onTemplates: () => void }) {
   const tile = "flex h-full w-full flex-col items-center gap-1.5 rounded-xl border border-line bg-[#f7faf8] px-2 py-3 text-center text-[13px] leading-tight text-ink hover:border-brand hover:bg-mint";
   return (
     <section className="rounded-2xl border border-line bg-white p-4 shadow-soft">
@@ -245,12 +239,12 @@ function DocumentQuickActions({ shareHref, onTemplates }: { shareHref?: string; 
         <BoltIcon size={22} className="text-brand" /> Quick Actions
       </h2>
       <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <li><button type="button" data-pending="Uploads" className={tile}><UploadIcon size={24} className="text-brand" /> Upload Document</button></li>
+        <li><button type="button" aria-expanded={uploading} onClick={onUpload} className={tile}><UploadIcon size={24} className="text-brand" /> Upload Document</button></li>
         <li>
-          {shareHref ? (
-            <Link href={shareHref} className={tile}><GroupsIcon size={24} className="text-brand" /> Share with Client</Link>
+          {messageHref ? (
+            <Link href={messageHref} className={tile}><ChatIcon size={24} className="text-brand" /> Share with Client</Link>
           ) : (
-            <button type="button" disabled className={`${tile} opacity-50`}><GroupsIcon size={24} className="text-brand" /> Share with Client</button>
+            <button type="button" disabled className={`${tile} opacity-50`}><ChatIcon size={24} className="text-brand" /> Share with Client</button>
           )}
         </li>
         <li><button type="button" onClick={onTemplates} className={tile}><DescriptionIcon size={24} className="text-brand" /> Use Template</button></li>
@@ -260,58 +254,36 @@ function DocumentQuickActions({ shareHref, onTemplates }: { shareHref?: string; 
   );
 }
 
-// shortcut: storage figures are sample values; read them from the account's storage quota.
-function StorageUsage() {
-  const used = 48;
-  return (
-    <Card icon={<PieChartIcon size={26} />} title="Storage Usage">
-      <div className="px-5 pt-2 pb-5">
-        <div className="flex items-center gap-4">
-          <div role="progressbar" aria-label="Storage used" aria-valuenow={used} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-1 overflow-hidden rounded-full bg-[#e6ece8]">
-            <div className="h-full rounded-full bg-[#14894a]" style={{ width: `${used}%` }} />
-          </div>
-          <span className="font-heading text-[15px] font-bold whitespace-nowrap text-navy">2.4 GB / 5 GB</span>
-        </div>
-        <p className="mt-2 text-sm text-ink">{used}% Used</p>
-      </div>
-    </Card>
-  );
-}
-
 // ——— Document Details (43) ———
 
-export function DocumentInformation({ d }: { d: CaseDocument }) {
-  const c = caseOf(d);
+export function DocumentInformation({ d, matter }: { d: MatterDocument; matter: { id: string; title: string } }) {
   return (
     <Card icon={<InfoIcon size={26} />} title="Document Information">
       <div className="px-5 pt-2 pb-5">
         <div className="flex items-center gap-4 border-b border-line pb-4">
-          <span className="flex size-[120px] shrink-0 items-center justify-center rounded-2xl bg-[#f2f5f8]">{KIND[d.kind].icon(76)}</span>
+          <span className="flex size-[120px] shrink-0 items-center justify-center rounded-2xl bg-[#f2f5f8]">{kindIcon(d.name, 76)}</span>
           <div className="min-w-0 space-y-0.5 text-[14px] text-ink">
-            <p className="flex items-center gap-1.5 font-heading text-lg font-bold break-words text-navy">
+            <p className="flex items-center gap-1.5 font-heading text-lg font-bold break-all text-navy">
               {d.name} <VerifiedIcon size={20} className="shrink-0 text-[#14894a]" />
             </p>
-            <p>Case: {c ? <Link href={`/advocate/cases/${c.id}`} className="text-brand hover:underline">{c.ref}</Link> : "—"}</p>
-            <p>Uploaded: {d.uploaded.replace(" · ", " • ")}</p>
+            <p>Case: <Link href={`/advocate/cases/${matter.id}`} className="text-brand hover:underline">{matter.title}</Link></p>
+            <p>Uploaded: {formatDateTime(d.uploadedAt)}</p>
             <p>By: {d.uploadedBy}</p>
           </div>
         </div>
         <dl className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2.5 text-[15px] text-ink">
-          <dt className="flex items-center gap-3"><FolderIcon size={20} className="text-brand" /> File Size</dt>
-          <dd>{formatSize(d.sizeKb)}</dd>
           <dt className="flex items-center gap-3"><DescriptionIcon size={20} className="text-brand" /> File Type</dt>
-          <dd>{d.kind}</dd>
+          <dd>{fileKind(d.name) === "JPG" ? "Image" : fileKind(d.name) === "PDF" ? "PDF" : "File"}</dd>
           <dt className="flex items-center gap-3"><SellIcon size={20} className="text-brand" /> Category</dt>
-          <dd><Chip tone="green">{d.category}</Chip></dd>
+          <dd><Chip tone={TYPE_TONE[d.docType] ?? "green"}>{DOC_TYPE_LABEL[d.docType] ?? d.docType}</Chip></dd>
         </dl>
       </div>
     </Card>
   );
 }
 
-// shortcut: download and delete need file storage (delete also a confirm step; data-pending shows a notice); wire them to the documents API.
-export function DocumentActions({ d }: { d: CaseDocument }) {
-  const share = shareHref(d);
+// shortcut: delete has no API (data-pending shows a notice); wire it with a confirm step when it does.
+export function DocumentActions({ d, matterId }: { d: MatterDocument; matterId: string }) {
   const outline = "inline-flex items-center justify-center gap-2 rounded-xl border-[1.5px] px-3 py-2.5 font-heading text-sm font-bold";
   return (
     <Card icon={<BoltIcon size={26} />} title="Quick Actions">
@@ -319,48 +291,33 @@ export function DocumentActions({ d }: { d: CaseDocument }) {
         <a href="#document-preview" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-3 py-2.5 font-heading text-sm font-bold text-white hover:bg-brand-deep">
           <VisibilityIcon size={20} /> Preview
         </a>
-        <button type="button" data-pending="Downloads" className={`${outline} border-brand text-navy hover:bg-mint`}><DownloadIcon size={20} className="text-brand" /> Download</button>
-        {share && <Link href={share} className={`${outline} border-brand text-navy hover:bg-mint`}><ShareIcon size={20} className="text-brand" /> Share with Client</Link>}
+        <OpenFileButton matterId={matterId} documentId={d.id} className={`${outline} border-brand text-navy hover:bg-mint`}><DownloadIcon size={20} className="text-brand" /> Download</OpenFileButton>
+        <Link href={`/advocate/messages?matter=${matterId}`} className={`${outline} border-brand text-navy hover:bg-mint`}><ChatIcon size={20} className="text-brand" /> Message Client</Link>
         <button type="button" data-pending="Deleting files" className={`${outline} border-[#e98b8b] text-[#c62828] hover:bg-[#fdeaea]`}><DeleteIcon size={20} /> Delete File</button>
       </div>
     </Card>
   );
 }
 
-// The document rendered as an HTML page until real files are stored: letterhead, title, case reference and the case summary.
-export function DocumentPage({ d }: { d: CaseDocument }) {
-  const c: Case | undefined = findCase(d.caseId);
-  const client = c ? findClient(c.clientId) : undefined;
+/**
+ * The stored file itself inside the viewer: images inline, PDFs in the browser's PDF viewer, anything else as a download
+ * prompt. `url` is a presigned link fetched for this render (valid 10 minutes); reload the page for a fresh one.
+ */
+export function FilePreview({ name, url }: { name: string; url: string | null }) {
+  const kind = fileKind(name);
+  if (url && kind === "JPG") return <Image src={url} alt={name} width={1200} height={1600} unoptimized className="mx-auto h-auto w-full bg-white shadow-card" />;
+  if (url && kind === "PDF") return <iframe src={url} title={`${name} preview`} className="h-[720px] w-full bg-white shadow-card" />;
   return (
-    <article aria-label={`${d.name} preview`} className="relative overflow-hidden bg-white px-6 py-8 text-ink shadow-card sm:px-10">
-      <span aria-hidden className="absolute -top-16 -right-16 size-40 rotate-45 bg-linear-to-b from-[#1d7a55] to-brand" />
-      <span aria-hidden className="absolute -bottom-20 -left-20 size-40 rotate-45 bg-mint-strong" />
-      <div className="relative">
-        <Image src="/images/wakeel-connect-logo.png" alt="WakeelConnect" width={186} height={60} sizes="186px" className="h-auto w-[150px] sm:w-[186px]" />
-        <hr className="my-4 border-t-2 border-brand" />
-        <h3 className="text-center font-heading text-2xl font-extrabold text-navy">{d.name.replace(/\.[^.]+$/, "")}</h3>
-        {c && (
-          <>
-            <p className="mt-1 text-center font-heading font-bold text-navy">{c.title}</p>
-            <p className="text-center text-sm">Case {c.ref}</p>
-            <h4 className="mt-5 font-heading font-bold text-navy">1. Case Summary</h4>
-            <p className="mt-1 pl-5 text-sm leading-relaxed">{c.summary}</p>
-            <h4 className="mt-4 font-heading font-bold text-navy">2. Case Details</h4>
-            <ul className="mt-1 list-disc pl-10 text-sm leading-relaxed">
-              {client && <li>Client: {client.name}</li>}
-              <li>Court: {c.court}</li>
-              <li>Status: {c.status}</li>
-              {c.nextHearing && <li>Next hearing: {c.nextHearing}</li>}
-            </ul>
-          </>
-        )}
-      </div>
-    </article>
+    <div className="flex flex-col items-center gap-3 bg-white px-6 py-16 text-center text-ink shadow-card">
+      {kindIcon(name, 64)}
+      <p className="font-heading font-bold text-navy">{url ? "No preview for this file type" : "This file couldn't be loaded"}</p>
+      <p className="text-sm text-body">{url ? "Download it to open it on your device." : "Reload the page to try again."}</p>
+    </div>
   );
 }
 
-export function RelatedFiles({ d }: { d: CaseDocument }) {
-  const related = DOCUMENTS.filter((x) => x.caseId === d.caseId && x.id !== d.id);
+export function RelatedFiles({ d, docs, matterId }: { d: MatterDocument; docs: MatterDocument[]; matterId: string }) {
+  const related = docs.filter((x) => x.id !== d.id);
   return (
     <Card icon={<AttachFileIcon size={26} />} title={`Related Files (${related.length})`} action={<ViewAll href="/advocate/documents" />}>
       {related.length === 0 ? (
@@ -370,14 +327,12 @@ export function RelatedFiles({ d }: { d: CaseDocument }) {
           {related.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-3 last:border-0">
               <span className="flex min-w-0 flex-1 items-center gap-3">
-                {KIND[r.kind].icon(26)}
-                <Link href={`/advocate/documents/${r.id}`} className="truncate font-semibold text-navy hover:text-brand hover:underline">{r.name}</Link>
+                {kindIcon(r.name, 26)}
+                <Link href={documentHref(matterId, r.id)} className="truncate font-semibold text-navy hover:text-brand hover:underline">{r.name}</Link>
               </span>
-              <span className="text-[13px] text-body">{r.uploaded.replace(" · ", " • ")} • {formatSize(r.sizeKb)}</span>
+              <span className="text-[13px] text-body">{formatDateTime(r.uploadedAt)} • {r.uploadedBy}</span>
               <span className="flex items-center">
-                {/* shortcut: download and the menu need file storage (data-pending shows a notice); wire them to the documents API. */}
-                <button type="button" data-pending="Downloads" aria-label={`Download ${r.name}`} className={iconBtn}><DownloadIcon size={20} /></button>
-                <button type="button" data-pending="More actions" aria-label={`More actions for ${r.name}`} className="flex size-9 items-center justify-center rounded-full text-ink hover:bg-mint"><MoreVertIcon size={20} /></button>
+                <OpenFileButton matterId={matterId} documentId={r.id} aria-label={`Download ${r.name}`} className={iconBtn}><DownloadIcon size={20} /></OpenFileButton>
               </span>
             </li>
           ))}
