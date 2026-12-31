@@ -10,15 +10,16 @@ import { requireUser } from "@/lib/session";
 export const metadata: Metadata = { title: "Dashboard — WakeelConnect" };
 
 // Client dashboard home (screen 12): welcome hero, counts, quick actions, recent activity, the next appointment and the
-// wide help card.
+// wide help card. Each list loads on its own: one failed read shows "—" or a note instead of failing the page.
 export default async function ClientDashboardPage() {
-  const [user, consultations, problems, matters, payments] = await Promise.all([requireUser(), getMyConsultations(), getMyProblems(), getMyMatters(), getMyPayments()]);
-  const { upcoming } = groupConsultations(consultations);
+  const soft = <T,>(p: Promise<T>) => p.catch(() => null);
+  const [user, consultations, problems, matters, payments] = await Promise.all([requireUser(), soft(getMyConsultations()), soft(getMyProblems()), soft(getMyMatters()), soft(getMyPayments())]);
+  const upcoming = consultations && groupConsultations(consultations).upcoming;
   return (
     <>
       <PageBanner crumb="Client Dashboard" title={user.name ? `Welcome back, ${user.name}!` : "Welcome back!"} subtitle="Your trusted legal partner in Pakistan." />
       <div className="relative -mt-5 flex flex-col gap-5 px-5 lg:px-8">
-        <ClientStatRow briefs={problems.length} upcoming={upcoming.length} unread={matters.reduce((n, m) => n + m.unread, 0)} />
+        <ClientStatRow briefs={problems?.length ?? null} upcoming={upcoming?.length ?? null} unread={matters?.reduce((n, m) => n + m.unread, 0) ?? null} />
         <QuickActions
           items={[
             { label: "Post a Legal Brief", sub: "Get expert advice", href: `${SITE}/post-a-brief`, icon: <NoteAddIcon size={24} /> },
@@ -28,8 +29,8 @@ export default async function ClientDashboardPage() {
           ]}
         />
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <ClientRecentActivity next={upcoming[0]} brief={problems[0]} payment={payments[0]} />
-          <ClientUpcomingAppointment a={upcoming[0]} />
+          <ClientRecentActivity next={upcoming?.[0]} brief={problems?.[0]} payment={payments?.[0]} incomplete={!upcoming || !problems || !payments} />
+          <ClientUpcomingAppointment a={upcoming === null ? null : upcoming[0]} />
         </div>
         <NeedHelpCard />
       </div>

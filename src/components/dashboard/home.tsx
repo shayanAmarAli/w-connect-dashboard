@@ -16,14 +16,15 @@ import { type Appointment, ConsultationChip, MODE_LABEL, instantParts } from "./
 import { Card, Chip, StatCard, ViewAll } from "./ui";
 
 // Advocate dashboard home (screen 31), from the API: consultations, matters, the wallet and the public listing. The
-// mockup's month-on-month trends have no API behind them and are left out.
+// mockup's month-on-month trends have no API behind them and are left out. Each section loads on its own: null means it
+// couldn't load, shown as "—" or a note instead of failing the whole page.
 
-export type HomeStats = { appointments: number; activeCases: number; balancePkr: number | null; rating: number | null };
+export type HomeStats = { appointments: number | null; activeCases: number | null; balancePkr: number | null; rating: number | null };
 
 export function StatRow({ stats }: { stats: HomeStats }) {
   const cards = [
-    { label: "Total Appointments", value: String(stats.appointments), icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
-    { label: "Active Cases", value: String(stats.activeCases), icon: <FolderIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
+    { label: "Total Appointments", value: stats.appointments === null ? "—" : String(stats.appointments), icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
+    { label: "Active Cases", value: stats.activeCases === null ? "—" : String(stats.activeCases), icon: <FolderIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
     { label: "Available Balance", value: stats.balancePkr === null ? "—" : formatPkr(stats.balancePkr), icon: <AccountBalanceWalletIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
     { label: "Average Rating", value: stats.rating === null ? "—" : stats.rating.toFixed(1), icon: <StarIcon size={30} />, tile: "bg-[#fff4d9] text-[#e0a100]" },
   ];
@@ -38,10 +39,12 @@ export function StatRow({ stats }: { stats: HomeStats }) {
 
 // The next three upcoming consultations (soonest first).
 // shortcut: no Join button; video meetings aren't built yet, so rows open the details page.
-export function UpcomingAppointments({ appointments }: { appointments: Appointment[] }) {
+export function UpcomingAppointments({ appointments }: { appointments: Appointment[] | null }) {
   return (
     <Card icon={<CalendarMonthIcon size={26} />} title="Upcoming Appointments" action={<ViewAll href="/advocate/appointments" />}>
-      {appointments.length === 0 ? (
+      {appointments === null ? (
+        <p className="px-5 py-8 text-center text-sm text-muted">Your appointments couldn&apos;t be loaded. Refresh the page to try again.</p>
+      ) : appointments.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted">No upcoming appointments.</p>
       ) : (
         <ul className="px-4 pb-2">
@@ -81,12 +84,14 @@ const MATTER_CHIP: Record<AssignedMatter["status"], { tone: "blue" | "amber" | "
 };
 
 // The three most recently opened matters.
-export function RecentCases({ matters }: { matters: AssignedMatter[] }) {
+export function RecentCases({ matters }: { matters: AssignedMatter[] | null }) {
   const th = "px-3 py-2.5 text-left font-semibold whitespace-nowrap text-ink";
   const td = "px-3 py-3";
   return (
     <Card icon={<BalanceIcon size={26} />} title="Recent Cases" action={<ViewAll href="/advocate/cases" />}>
-      {matters.length === 0 ? (
+      {matters === null ? (
+        <p className="px-5 py-8 text-center text-sm text-muted">Your cases couldn&apos;t be loaded. Refresh the page to try again.</p>
+      ) : matters.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted">No cases yet. A case opens when a client accepts your proposal.</p>
       ) : (
         <div className="overflow-x-auto px-2 pb-2">
@@ -119,8 +124,9 @@ export function RecentCases({ matters }: { matters: AssignedMatter[] }) {
   );
 }
 
-// `listing` is the advocate's public profile, null until the application is approved.
-export function ProfileCard({ name, photoUrl, clients, listing }: { name: string; photoUrl?: string | null; clients: number; listing: { rating: number; years: number; verified: boolean } | null }) {
+// `listing` is the advocate's public profile: null until the application is approved, undefined when it couldn't load
+// (then the verification badge is left out rather than guessed). `clients` is null when the lists behind it didn't load.
+export function ProfileCard({ name, photoUrl, clients, listing }: { name: string; photoUrl?: string | null; clients: number | null; listing: { rating: number; years: number; verified: boolean } | null | undefined }) {
   return (
     <section className="relative overflow-hidden rounded-2xl border border-line bg-linear-to-br from-[#f2f9f5] to-[#ddf0e5] p-5 shadow-soft">
       <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute -top-10 -right-10 size-48 text-white/50"><circle cx="100" cy="100" r="100" fill="currentColor" /></svg>
@@ -136,13 +142,13 @@ export function ProfileCard({ name, photoUrl, clients, listing }: { name: string
             <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#d4eedd] px-3 py-1 text-sm font-semibold text-[#137a46]">
               <CheckCircleIcon size={16} /> Verified
             </span>
-          ) : (
+          ) : listing === null && (
             <Link href="/advocate/verification" className="mt-2 inline-flex rounded-full bg-[#fff1df] px-3 py-1 text-sm font-semibold text-[#c25e00] hover:underline">Verification pending</Link>
           )}
         </div>
       </div>
       <dl className="relative mt-5 grid grid-cols-3 divide-x divide-line text-center">
-        {[[String(clients), "Clients"], [listing ? listing.rating.toFixed(1) : "—", "Rating"], [listing ? `${listing.years} Years` : "—", "Experience"]].map(([v, l]) => (
+        {[[clients === null ? "—" : String(clients), "Clients"], [listing ? listing.rating.toFixed(1) : "—", "Rating"], [listing ? `${listing.years} Years` : "—", "Experience"]].map(([v, l]) => (
           <div key={l}>
             <dt className="sr-only">{l}</dt>
             <dd className="flex items-center justify-center gap-1 font-heading text-xl font-extrabold text-navy">

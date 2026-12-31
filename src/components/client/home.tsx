@@ -14,11 +14,12 @@ import { PAYMENT_STATUS } from "./payments-data";
 
 const viewLink = "mt-1 inline-flex items-center gap-1 font-heading text-sm font-bold text-brand hover:underline";
 
-export function ClientStatRow({ briefs, upcoming, unread }: { briefs: number; upcoming: number; unread: number }) {
+// A null count couldn't be loaded and shows "—".
+export function ClientStatRow({ briefs, upcoming, unread }: { briefs: number | null; upcoming: number | null; unread: number | null }) {
   const stats = [
-    { label: "My Briefs", value: briefs, href: "/client/briefs", icon: <DescriptionIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
-    { label: upcoming === 1 ? "Upcoming Appointment" : "Upcoming Appointments", value: upcoming, href: "/client/appointments", icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
-    { label: "Unread Messages", value: unread, href: "/client/messages", icon: <ChatIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
+    { label: "My Briefs", value: briefs ?? "—", href: "/client/briefs", icon: <DescriptionIcon size={30} />, tile: "bg-[#e2f3e9] text-brand" },
+    { label: upcoming === 1 ? "Upcoming Appointment" : "Upcoming Appointments", value: upcoming ?? "—", href: "/client/appointments", icon: <CalendarMonthIcon size={30} />, tile: "bg-[#e1edff] text-[#2563c9]" },
+    { label: "Unread Messages", value: unread ?? "—", href: "/client/messages", icon: <ChatIcon size={30} />, tile: "bg-[#efe8ff] text-[#6d3fd1]" },
   ];
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -40,7 +41,8 @@ const BRIEF_CHIP: Record<ProblemSummary["status"], React.ReactNode> = {
 };
 
 // The next booked consultation, the latest brief and the latest payment, each when there is one, newest (or upcoming) first.
-export function ClientRecentActivity({ next, brief, payment }: { next?: ClientAppointment; brief?: ProblemSummary; payment?: Payment }) {
+// `incomplete`: some of the lists behind it couldn't load, so "nothing yet" can't be claimed.
+export function ClientRecentActivity({ next, brief, payment, incomplete }: { next?: ClientAppointment; brief?: ProblemSummary; payment?: Payment; incomplete?: boolean }) {
   const items = [
     ...(next ? [{ key: "appointment", at: next.scheduledAt, text: <>Consultation scheduled with {next.lawyer?.name ?? next.lawyerName ?? "your advocate"} at {formatTime(next.scheduledAt)}.</>, chip: <StatusChip status={next.chip} /> }] : []),
     ...(brief ? [{ key: "brief", at: brief.postedAt, text: <>Your legal brief ‘{brief.title}’ was posted.</>, chip: BRIEF_CHIP[brief.status] }] : []),
@@ -49,7 +51,7 @@ export function ClientRecentActivity({ next, brief, payment }: { next?: ClientAp
   return (
     <Card icon={<ScheduleIcon size={26} />} title="Recent Activity" action={<ViewAll href="/client/notifications" />}>
       {items.length === 0 ? (
-        <p className="px-5 pt-1 pb-5 text-sm text-muted">Nothing yet. Post a brief or book a consultation to get started.</p>
+        <p className="px-5 pt-1 pb-5 text-sm text-muted">{incomplete ? "Your recent activity couldn't be loaded. Refresh the page to try again." : "Nothing yet. Post a brief or book a consultation to get started."}</p>
       ) : (
         <ol className="px-5 pt-1 pb-4">
           {items.map((it, i) => (
@@ -67,7 +69,8 @@ export function ClientRecentActivity({ next, brief, payment }: { next?: ClientAp
   );
 }
 
-export function ClientUpcomingAppointment({ a }: { a?: ClientAppointment }) {
+// `a` is null when the consultations couldn't load.
+export function ClientUpcomingAppointment({ a }: { a?: ClientAppointment | null }) {
   const name = a?.lawyer?.name ?? a?.lawyerName ?? "Advocate";
   return (
     <Card
@@ -79,7 +82,9 @@ export function ClientUpcomingAppointment({ a }: { a?: ClientAppointment }) {
         </Link>
       }
     >
-      {!a ? (
+      {a === null ? (
+        <p className="px-5 pt-1 pb-5 text-sm text-muted">Your appointments couldn&apos;t be loaded. Refresh the page to try again.</p>
+      ) : !a ? (
         <div className="px-5 pt-1 pb-5 text-sm text-muted">
           You have no upcoming appointments.{" "}
           <a href={`${SITE}/find-a-lawyer`} className="font-semibold text-brand hover:underline">Book a consultation</a>

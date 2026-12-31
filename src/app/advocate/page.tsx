@@ -11,26 +11,27 @@ import { requireUser } from "@/lib/session";
 export const metadata: Metadata = { title: "Dashboard — WakeelConnect" };
 
 // Advocate dashboard home (screen 31): stats, upcoming appointments and recent cases, with the profile, quick actions and
-// an earnings snapshot in the right rail. A failed wallet read shows "—" instead of failing the page.
+// an earnings snapshot in the right rail. Each section loads on its own: one failed read shows "—" or a note in its own
+// section instead of failing the page.
 export default async function AdvocateDashboardPage() {
   const [user, consultations, matters, listing, balance, counts] = await Promise.all([
     requireUser("lawyer"),
-    getAssignedConsultations(),
-    getAssignedMatters(),
-    getOwnListing(),
+    getAssignedConsultations().catch(() => null),
+    getAssignedMatters().catch(() => null),
+    getOwnListing().catch(() => undefined),
     getWalletBalance().catch(() => null),
     shellCounts("lawyer"),
   ]);
   const name = user.name ?? "Advocate";
-  const clients = new Set([...consultations.map((c) => c.clientName), ...matters.map((m) => m.clientName)]).size;
-  const upcoming = consultations.filter(isUpcoming).toSorted((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, 3);
-  const recent = matters.toSorted((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 3);
+  const clients = consultations && matters ? new Set([...consultations.map((c) => c.clientName), ...matters.map((m) => m.clientName)]).size : null;
+  const upcoming = consultations && consultations.filter(isUpcoming).toSorted((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, 3);
+  const recent = matters && matters.toSorted((a, b) => b.openedAt.localeCompare(a.openedAt)).slice(0, 3);
 
   return (
     <>
       <PageBanner crumb="Advocate Dashboard" title={`Welcome back, ${name}!`} subtitle="Here's what's happening with your practice today." />
       <div className="relative -mt-5 flex flex-col gap-5 px-5 lg:px-8">
-        <StatRow stats={{ appointments: consultations.length, activeCases: matters.filter((m) => m.status === "active").length, balancePkr: balance, rating: listing?.rating ?? null }} />
+        <StatRow stats={{ appointments: consultations?.length ?? null, activeCases: matters?.filter((m) => m.status === "active").length ?? null, balancePkr: balance, rating: listing?.rating ?? null }} />
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_420px]">
           <div className="flex min-w-0 flex-col gap-5">
             <UpcomingAppointments appointments={upcoming} />
