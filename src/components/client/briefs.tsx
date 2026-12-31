@@ -285,7 +285,7 @@ function ProposalRow({ x, canAccept }: { x: ProposalView; canAccept: boolean }) 
   async function accept() {
     setPending(true);
     setError(null);
-    const res = await acceptProposal(x.id, method);
+    const res = await acceptProposal(x.id, method).catch(() => ({ error: "Couldn't reach the server. Check your connection and try again." }));
     setPending(false);
     if ("error" in res) setError(res.error);
   }

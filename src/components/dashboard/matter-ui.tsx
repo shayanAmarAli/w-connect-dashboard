@@ -45,7 +45,7 @@ export function OpenFileButton({ matterId, documentId, className, children, ...r
     setBusy(true);
     setError(null);
     const tab = window.open("", "_blank");
-    const res = await documentUrl(matterId, documentId);
+    const res = await documentUrl(matterId, documentId).catch(() => ({ error: "Couldn't reach the server. Check your connection and try again." }));
     setBusy(false);
     if ("error" in res) {
       tab?.close();
@@ -80,7 +80,8 @@ export function UploadDocumentForm({ matters, onDone }: { matters: { id: string;
     e.preventDefault();
     setPending(true);
     setMessage(null);
-    const res = await uploadDocument(new FormData(e.currentTarget));
+    // A dropped connection (likely mid-upload on a weak network) rejects; report it rather than spin forever.
+    const res = await uploadDocument(new FormData(e.currentTarget)).catch(() => ({ error: "Couldn't reach the server. Check your connection and try again." }));
     setPending(false);
     if ("error" in res) return setMessage({ ok: false, text: res.error });
     form.current?.reset();

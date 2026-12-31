@@ -384,7 +384,7 @@ function HearingForm({ matterId, onDone }: { matterId: string; onDone?: () => vo
     const data = new FormData(form);
     setPending(true);
     setMessage(null);
-    const res = await addHearing(matterId, { title: String(data.get("title") ?? ""), scheduledAt: String(data.get("scheduledAt") ?? ""), venue: String(data.get("venue") ?? "") });
+    const res = await addHearing(matterId, { title: String(data.get("title") ?? ""), scheduledAt: String(data.get("scheduledAt") ?? ""), venue: String(data.get("venue") ?? "") }).catch(() => ({ error: "Couldn't reach the server. Check your connection and try again." }));
     setPending(false);
     if ("error" in res) return setMessage({ ok: false, text: res.error });
     form.reset();
@@ -510,7 +510,7 @@ export function CaseActions({ m }: { m: MatterView }) {
     if (!window.confirm(`Ask ${m.clientName} to confirm this case is complete? The fee is released to you once they confirm.`)) return;
     setClosing(true);
     setError(null);
-    const res = await requestClosure(m.id);
+    const res = await requestClosure(m.id).catch(() => ({ error: "Couldn't reach the server. Check your connection and try again." }));
     setClosing(false);
     if ("error" in res) setError(res.error);
   }
